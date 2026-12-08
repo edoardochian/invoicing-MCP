@@ -1,0 +1,9 @@
+.git
+.env
+node_modules
+vendor
+storage/*.key
+storage/logs/*
+bootstrap/cache/*
+!storage/logs/.gitignore
+!bootstrap/cache/.gitignore
