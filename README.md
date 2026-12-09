@@ -1,58 +1,185 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Fatturazione MCP
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Gestionale di fatturazione elettronica italiana (FatturaPA / SDI) costruito con Laravel, sviluppato passo passo come percorso di apprendimento sull'architettura software.
 
-## About Laravel
+## Stack
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Componente | Versione |
+|---|---|
+| PHP | 8.4 (nel container) |
+| Laravel | 13 |
+| MySQL | 8.4 |
+| Redis | alpine |
+| Web server | Nginx |
+| Multi-tenancy | `stancl/tenancy` 3.x (installato, non ancora configurato) |
+| Dev tooling | Laravel Boost, Pint, PHPUnit |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Avvio in locale
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Tutto gira in Docker: PHP e Composer **non** servono sul Mac.
 
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```sh
+cp .env.example .env                              # configurazione già pronta per Docker
+docker compose up -d                              # avvia app, nginx, db, redis
+docker compose exec app composer install          # dipendenze PHP
+docker compose exec app php artisan key:generate  # genera APP_KEY
+docker compose exec app php artisan migrate --seed  # crea le tabelle e l'utente di prova
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+I tool MCP di Laravel Boost (`.mcp.json`) girano anch'essi nel container: i container devono essere avviati.
 
-## Contributing
+L'app risponde su http://localhost.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### Configurazione `.env`
 
-## Code of Conduct
+Dentro Docker i servizi si raggiungono con il **nome del servizio**, non con `127.0.0.1`:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```env
+DB_CONNECTION=mysql
+DB_HOST=db
+DB_PORT=3306
+DB_DATABASE=laravel
+DB_USERNAME=root
+DB_PASSWORD=secret
+```
 
-## Security Vulnerabilities
+> La password di root di MySQL viene fissata **solo alla prima creazione** del volume `db_data`. Se la cambi nel `.env` dopo, MySQL continua a usare quella vecchia: o rimetti quella originale, o ricrei il volume con `docker compose down -v` (cancella i dati!).
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Migration: come funzionano
 
-## License
+Le migration sono file PHP in `database/migrations/` che descrivono la struttura del database. Non sono dump SQL e non sono Eloquent: usano lo **Schema Builder** (`Schema::create`, `$table->string(...)`).
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- `up()` applica la modifica, `down()` la annulla.
+- Il prefisso con data e ora nel nome del file stabilisce l'**ordine di esecuzione**. Le tabelle referenziate da una foreign key devono venire prima.
+- Laravel registra le migration già eseguite nella tabella `migrations`, quindi `migrate` esegue solo quelle nuove.
+- **Una migration già eseguita non si modifica**: per cambiare una tabella si crea una nuova migration.
+
+```sh
+docker compose exec app php artisan make:migration create_xxx_table  # nuovo file
+docker compose exec app php artisan migrate            # esegue le nuove
+docker compose exec app php artisan migrate:status     # cosa è stato eseguito
+docker compose exec app php artisan migrate:rollback   # annulla l'ultimo batch
+docker compose exec app php artisan migrate:fresh      # cancella tutto e ricrea (solo in locale!)
+```
+
+## Database
+
+### Schema attuale
+
+```
+invoices 1 ──── N invoice_details
+    │
+    └──── 1 ──── N invoice_statuses N ──── 1 users (changed_by)
+```
+
+### `invoices`: testata della fattura
+
+| Colonna | Tipo | Note |
+|---|---|---|
+| `id` | bigint | PK |
+| `document_type` | string(4) | TipoDocumento SDI: `TD01` fattura, `TD04` nota di credito, `TD05` nota di debito… Default `TD01` |
+| `fiscal_year` | smallint, null | Assegnato all'emissione |
+| `number` | string(20), null | Numero progressivo, assegnato all'emissione |
+| `issue_date` | date, null | Data documento |
+| `due_date` | date, null | Scadenza pagamento |
+| `currency` | char(3) | Default `EUR` |
+| `taxable_amount` | decimal(15,2) | Imponibile |
+| `vat_amount` | decimal(15,2) | IVA |
+| `total_amount` | decimal(15,2) | Totale documento |
+| `status` | string(30) | Stato corrente, indicizzato. Default `draft` |
+| `sdi_identifier` | string(50), null | IdentificativoSdI restituito dopo l'invio |
+| `sdi_filename` | string(50), null | Nome del file XML inviato |
+| `notes` | text, null | |
+| `created_at` / `updated_at` | timestamp | |
+
+Vincolo: `UNIQUE(fiscal_year, number)`, per non avere due fatture con lo stesso numero nello stesso anno.
+
+### `invoice_details`: righe della fattura (DettaglioLinee)
+
+| Colonna | Tipo | Note |
+|---|---|---|
+| `id` | bigint | PK |
+| `invoice_id` | FK → `invoices` | `ON DELETE CASCADE` |
+| `line_number` | smallint | NumeroLinea |
+| `description` | text | |
+| `quantity` | decimal(15,4) | Default 1 |
+| `unit_of_measure` | string(10), null | |
+| `unit_price` | decimal(15,4) | |
+| `discount_percentage` | decimal(5,2), null | |
+| `total_price` | decimal(15,2) | |
+| `vat_rate` | decimal(5,2) | AliquotaIVA |
+| `vat_nature` | string(4), null | Natura `N1`…`N7`, obbligatoria con IVA a 0 |
+| `created_at` / `updated_at` | timestamp | |
+
+Vincolo: `UNIQUE(invoice_id, line_number)`.
+
+### `invoice_statuses`: storico dei cambi di stato
+
+Log a sola aggiunta: ogni riga è una transizione e non viene mai modificata.
+
+| Colonna | Tipo | Note |
+|---|---|---|
+| `id` | bigint | PK |
+| `invoice_id` | FK → `invoices` | `ON DELETE CASCADE` |
+| `from_status` | string(30), null | Null per il primo stato |
+| `to_status` | string(30) | |
+| `reason` | text, null | Motivo del cambio |
+| `changed_by` | FK → `users`, null | Null se il cambio è automatico (notifica SDI, job). `ON DELETE SET NULL` |
+| `created_at` | timestamp | Solo creazione: un log non si aggiorna |
+
+Indice: `(invoice_id, created_at)` per leggere velocemente lo storico di una fattura.
+
+### Stati previsti
+
+`draft`, `pending_approval`, `approved`, `issued`, `sent`, `viewed`, `partially_paid`, `paid`, `overdue`, `disputed`, `credited`, `cancelled`, `uncollectible`
+
+## Scelte architetturali
+
+1. **Importi in `decimal`, mai `float`.** I float sono approssimati e generano errori di arrotondamento, inaccettabili sugli importi.
+2. **Lo stato è salvato in due posti (denormalizzazione voluta).** `invoices.status` serve alle query veloci ("tutte le fatture scadute"), `invoice_statuses` serve all'audit ("chi l'ha approvata e quando"). Il costo è che le due cose vanno aggiornate sempre insieme, nella stessa transazione.
+3. **Stato come `string`, non `ENUM` di MySQL.** Con un ENUM, aggiungere uno stato richiederebbe una migration. L'elenco dei valori validi vivrà in un Enum PHP, insieme alla logica delle transizioni.
+4. **Numero e anno nullable.** In Italia la numerazione progressiva si assegna al momento dell'emissione, non quando si crea la bozza.
+5. **Nessun soft delete sulle fatture.** Una fattura emessa non si cancella: si annulla con una nota di credito (`TD04`).
+
+## Diario dei lavori
+
+### Step 1: setup database e tabelle fatture
+
+- Configurato `.env` per Docker (`DB_HOST=db`, password allineata al volume MySQL esistente).
+- Installato **Laravel Boost** (dev) per le linee guida e i tool MCP dell'agente.
+- Create le migration `invoices`, `invoice_details`, `invoice_statuses` ed eseguite sul database locale.
+
+### Step 2: model Eloquent
+
+- Creati i model `Invoice`, `InvoiceDetail`, `InvoiceStatus` con `php artisan make:model -f`: annotazioni `@property`, `#[Fillable]`, cast e relazioni.
+- Relazioni: `$invoice->details` (ordinate per `line_number`), `$invoice->statusHistory` (dalla più vecchia), `$detail->invoice`, `$status->invoice`, `$status->changedBy`.
+- `status` non è fillable: cambierà solo tramite una transizione che scrive anche lo storico.
+- Factory per i 3 model (stati `issued()`, `creditNote()`, `vatExempt()`) e test in `tests/Feature/InvoiceModelTest.php`.
+
+### Step 3: API REST
+
+- Installato Sanctum con `php artisan install:api` (autenticazione via token, `routes/api.php`).
+- Rotte `/api/v1/invoices` con `Route::apiResource` (index, store, show, update, destroy), protette da `auth:sanctum`.
+- Resource `InvoiceResource`, `InvoiceDetailResource`, `InvoiceStatusResource`: contratto JSON verso il frontend.
+- `InvoicePolicy`: solo le bozze si modificano o eliminano.
+- `StoreInvoiceRequest` / `UpdateInvoiceRequest`: autorizzazione con `Gate::inspect()` e validazione (incluse le regole Natura IVA).
+- `Api\V1\InvoiceController`: i totali sono calcolati dal server, la creazione scrive il primo record di storico, tutto in transazione.
+- Test in `tests/Feature/InvoiceApiTest.php`.
+
+### Step 4: autenticazione
+
+- `POST /api/v1/login` (restituisce un token Bearer Sanctum valido 30 giorni), `POST /api/v1/logout` (revoca il token corrente), `GET /api/v1/me`.
+- Rate limit sul login: 5 tentativi al minuto per email + IP.
+- Utente di prova dal seeder: `test@example.com` / `password` (`php artisan db:seed`).
+- Default di `Invoice` dichiarati anche nel model (`$attributes`), allineati alla migration.
+- Test in `tests/Feature/AuthApiTest.php`.
+
+## Prossimi passi
+
+- [ ] Tabella `customers` (P.IVA, codice fiscale, Codice Destinatario / PEC, indirizzo) e FK su `invoices`
+- [x] Model Eloquent con relazioni (`$invoice->details`, `$invoice->statusHistory`)
+- [ ] Enum PHP `InvoiceStatus` con le transizioni ammesse
+- [x] Factory e test
+- [ ] Seeder
+- [ ] Configurazione multi-tenancy (`stancl/tenancy`): valutare lo spostamento delle migration in `database/migrations/tenant/`
+- [ ] Stati di notifica SDI (`RC`, `NS`, `MC`, `NE`, `DT`…)
