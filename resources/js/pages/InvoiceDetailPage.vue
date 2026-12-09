@@ -1,0 +1,197 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { deleteInvoice, getInvoice } from '../api/invoices';
+import ErrorAlert from '../components/ErrorAlert.vue';
+import LoadingState from '../components/LoadingState.vue';
+import StatusBadge from '../components/StatusBadge.vue';
+import { formatDate, formatDateTime, formatMoney, formatNumber } from '../utils/format';
+import { DOCUMENT_TYPES, STATUSES, invoiceTitle, vatSummary } from '../utils/invoice';
+
+const props = defineProps({
+    id: { type: String, required: true },
+});
+
+const router = useRouter();
+
+const invoice = ref(null);
+const isLoading = ref(true);
+const errorMessage = ref(null);
+const actionErrorMessage = ref(null);
+const isDeleting = ref(false);
+
+const isDraft = computed(() => invoice.value?.status === 'draft');
+const vatRows = computed(() => (invoice.value ? vatSummary(invoice.value.details).rows : []));
+
+/** Storico dal più recente: in una timeline si legge dall'alto l'ultimo evento. */
+const timeline = computed(() => [...(invoice.value?.status_history ?? [])].reverse());
+
+onMounted(async () => {
+    try {
+        invoice.value = await getInvoice(props.id);
+    } catch (error) {
+        errorMessage.value = error.status === 404 ? 'Fattura non trovata.' : error.message;
+    } finally {
+        isLoading.value = false;
+    }
+});
+
+async function handleDelete() {
+    if (!window.confirm(`Eliminare definitivamente ${invoiceTitle(invoice.value)}?`)) {
+        return;
+    }
+
+    isDeleting.value = true;
+    actionErrorMessage.value = null;
+
+    try {
+        await deleteInvoice(invoice.value.id);
+        router.push({ name: 'invoices.index' });
+    } catch (error) {
+        actionErrorMessage.value = error.message;
+    } finally {
+        isDeleting.value = false;
+    }
+}
+</script>
+
+<template>
+    <LoadingState v-if="isLoading" />
+
+    <div v-else-if="errorMessage" class="flex flex-col gap-4">
+        <ErrorAlert :message="errorMessage" />
+        <RouterLink :to="{ name: 'invoices.index' }" class="btn-secondary self-start">Torna alle fatture</RouterLink>
+    </div>
+
+    <div v-else class="flex flex-col gap-6">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <RouterLink :to="{ name: 'invoices.index' }" class="text-sm font-medium text-slate-500 hover:text-slate-700">← Fatture</RouterLink>
+                <div class="mt-2 flex flex-wrap items-center gap-3">
+                    <h1 class="text-2xl font-bold tracking-tight">{{ invoiceTitle(invoice) }}</h1>
+                    <StatusBadge :status="invoice.status" />
+                </div>
+                <p class="mt-1 text-sm text-slate-500">Creata il {{ formatDateTime(invoice.created_at) }}</p>
+            </div>
+
+            <div v-if="isDraft" class="flex gap-2">
+                <button type="button" class="btn-danger" :disabled="isDeleting" @click="handleDelete">
+                    {{ isDeleting ? 'Eliminazione…' : 'Elimina' }}
+                </button>
+                <RouterLink :to="{ name: 'invoices.edit', params: { id: invoice.id } }" class="btn-primary">Modifica</RouterLink>
+            </div>
+        </div>
+
+        <ErrorAlert :message="actionErrorMessage" />
+
+        <div class="grid items-start gap-6 lg:grid-cols-3">
+            <div class="flex flex-col gap-6 lg:col-span-2">
+                <section class="card grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                        <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">Tipo</p>
+                        <p class="mt-1 text-sm font-semibold">{{ DOCUMENT_TYPES[invoice.document_type] ?? invoice.document_type }}</p>
+                        <p class="text-xs text-slate-500">{{ invoice.document_type }}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">Data emissione</p>
+                        <p class="mt-1 text-sm font-semibold">{{ invoice.issue_date ? formatDate(invoice.issue_date) : 'Non emessa' }}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">Scadenza</p>
+                        <p class="mt-1 text-sm font-semibold">{{ formatDate(invoice.due_date) }}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">ID SDI</p>
+                        <p class="mt-1 truncate text-sm font-semibold">{{ invoice.sdi_identifier ?? '—' }}</p>
+                    </div>
+                </section>
+
+                <section class="card overflow-hidden">
+                    <h2 class="px-6 pt-5 pb-3 text-base font-semibold">Righe</h2>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                                <tr>
+                                    <th class="px-6 py-3">#</th>
+                                    <th class="px-6 py-3">Descrizione</th>
+                                    <th class="px-6 py-3 text-right">Q.tà</th>
+                                    <th class="hidden px-6 py-3 text-right sm:table-cell">Prezzo</th>
+                                    <th class="px-6 py-3 text-right">IVA</th>
+                                    <th class="px-6 py-3 text-right">Totale</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-for="detail in invoice.details" :key="detail.id">
+                                    <td class="px-6 py-4 text-slate-400">{{ detail.line_number }}</td>
+                                    <td class="px-6 py-4">
+                                        <p class="font-medium">{{ detail.description }}</p>
+                                        <p v-if="detail.discount_percentage" class="text-xs text-emerald-600">Sconto {{ formatNumber(detail.discount_percentage, 2) }}%</p>
+                                    </td>
+                                    <td class="px-6 py-4 text-right whitespace-nowrap tabular-nums">
+                                        {{ formatNumber(detail.quantity) }} <span class="text-slate-400">{{ detail.unit_of_measure }}</span>
+                                    </td>
+                                    <td class="hidden px-6 py-4 text-right tabular-nums sm:table-cell">{{ formatMoney(detail.unit_price, invoice.currency) }}</td>
+                                    <td class="px-6 py-4 text-right whitespace-nowrap">
+                                        {{ formatNumber(detail.vat_rate, 2) }}%
+                                        <span v-if="detail.vat_nature" class="block text-xs text-slate-400">{{ detail.vat_nature }}</span>
+                                    </td>
+                                    <td class="px-6 py-4 text-right font-semibold tabular-nums">{{ formatMoney(detail.total_price, invoice.currency) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section v-if="invoice.notes" class="card p-6">
+                    <h2 class="text-base font-semibold">Note</h2>
+                    <p class="mt-2 text-sm whitespace-pre-line text-slate-600">{{ invoice.notes }}</p>
+                </section>
+            </div>
+
+            <div class="flex flex-col gap-6">
+                <section class="card p-6">
+                    <h2 class="text-base font-semibold">Totali</h2>
+                    <dl class="mt-4 flex flex-col gap-2 text-sm">
+                        <div v-for="row in vatRows" :key="row.rate" class="flex justify-between text-slate-600">
+                            <dt>IVA {{ row.rate }}% su {{ formatMoney(row.taxable, invoice.currency) }}</dt>
+                            <dd class="tabular-nums">{{ formatMoney(row.vat, invoice.currency) }}</dd>
+                        </div>
+                        <div class="mt-2 flex justify-between border-t border-slate-200 pt-3">
+                            <dt class="text-slate-600">Imponibile</dt>
+                            <dd class="font-medium tabular-nums">{{ formatMoney(invoice.taxable_amount, invoice.currency) }}</dd>
+                        </div>
+                        <div class="flex justify-between">
+                            <dt class="text-slate-600">IVA</dt>
+                            <dd class="font-medium tabular-nums">{{ formatMoney(invoice.vat_amount, invoice.currency) }}</dd>
+                        </div>
+                        <div class="mt-2 flex items-baseline justify-between border-t border-slate-200 pt-3">
+                            <dt class="font-semibold">Totale documento</dt>
+                            <dd class="text-2xl font-bold tracking-tight tabular-nums">{{ formatMoney(invoice.total_amount, invoice.currency) }}</dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <section class="card p-6">
+                    <h2 class="text-base font-semibold">Storico stati</h2>
+                    <ol class="mt-4 flex flex-col">
+                        <li v-for="(change, index) in timeline" :key="change.id" class="relative flex gap-3 pb-5 last:pb-0">
+                            <span v-if="index < timeline.length - 1" class="absolute top-4 left-[7px] h-full w-px bg-slate-200" />
+                            <span class="relative mt-1 size-[15px] shrink-0 rounded-full border-4 border-white bg-indigo-500 ring-1 ring-indigo-200" />
+                            <div class="text-sm">
+                                <p class="font-medium">
+                                    <template v-if="change.from_status">{{ STATUSES[change.from_status]?.label ?? change.from_status }} → </template>
+                                    {{ STATUSES[change.to_status]?.label ?? change.to_status }}
+                                </p>
+                                <p class="text-xs text-slate-500">
+                                    {{ formatDateTime(change.created_at) }} · {{ change.changed_by?.name ?? 'Sistema' }}
+                                </p>
+                                <p v-if="change.reason" class="mt-1 text-xs text-slate-600">{{ change.reason }}</p>
+                            </div>
+                        </li>
+                        <li v-if="timeline.length === 0" class="text-sm text-slate-500">Nessun cambio di stato registrato.</li>
+                    </ol>
+                </section>
+            </div>
+        </div>
+    </div>
+</template>

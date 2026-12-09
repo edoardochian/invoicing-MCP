@@ -2,8 +2,45 @@
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
+@source '../js/**/*.vue';
 
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+/*
+ * Classi riutilizzabili per gli elementi che si ripetono in tutte le pagine.
+ * @utility crea una nuova classe; @apply la compone con le utility di Tailwind.
+ */
+@utility card {
+    @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
+}
+
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@utility btn-primary {
+    @apply btn bg-indigo-600 text-white shadow-sm hover:bg-indigo-500 focus-visible:outline-indigo-600;
+}
+
+@utility btn-secondary {
+    @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus-visible:outline-slate-400;
+}
+
+@utility btn-danger {
+    @apply btn border border-red-200 bg-white text-red-600 hover:bg-red-50 focus-visible:outline-red-500;
+}
+
+@utility label {
+    @apply mb-1.5 block text-sm font-medium text-slate-700;
+}
+
+@utility input {
+    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none;
+}
+
+@utility input-error {
+    @apply border-red-400! focus:border-red-500! focus:ring-red-500/20!;
 }

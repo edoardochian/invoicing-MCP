@@ -1,0 +1,101 @@
+/**
+ * Etichette e regole di dominio delle fatture lato frontend.
+ */
+
+export const STATUSES = {
+    draft: { label: 'Bozza', tone: 'bg-slate-100 text-slate-700 ring-slate-500/20' },
+    pending_approval: { label: 'In approvazione', tone: 'bg-amber-50 text-amber-700 ring-amber-600/20' },
+    approved: { label: 'Approvata', tone: 'bg-sky-50 text-sky-700 ring-sky-600/20' },
+    issued: { label: 'Emessa', tone: 'bg-indigo-50 text-indigo-700 ring-indigo-600/20' },
+    sent: { label: 'Inviata', tone: 'bg-violet-50 text-violet-700 ring-violet-600/20' },
+    viewed: { label: 'Visualizzata', tone: 'bg-violet-50 text-violet-700 ring-violet-600/20' },
+    partially_paid: { label: 'Pagata in parte', tone: 'bg-teal-50 text-teal-700 ring-teal-600/20' },
+    paid: { label: 'Pagata', tone: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' },
+    overdue: { label: 'Scaduta', tone: 'bg-red-50 text-red-700 ring-red-600/20' },
+    disputed: { label: 'Contestata', tone: 'bg-orange-50 text-orange-700 ring-orange-600/20' },
+    credited: { label: 'Stornata', tone: 'bg-slate-100 text-slate-600 ring-slate-500/20' },
+    cancelled: { label: 'Annullata', tone: 'bg-slate-100 text-slate-500 ring-slate-500/20' },
+    uncollectible: { label: 'Inesigibile', tone: 'bg-rose-50 text-rose-700 ring-rose-600/20' },
+};
+
+export const DOCUMENT_TYPES = {
+    TD01: 'Fattura',
+    TD02: 'Acconto/anticipo su fattura',
+    TD03: 'Acconto/anticipo su parcella',
+    TD04: 'Nota di credito',
+    TD05: 'Nota di debito',
+    TD06: 'Parcella',
+    TD24: 'Fattura differita (beni)',
+    TD25: 'Fattura differita (servizi)',
+};
+
+export const VAT_RATES = [22, 10, 5, 4, 0];
+
+export const VAT_NATURES = {
+    N1: 'N1 – Escluse ex art. 15',
+    'N2.1': 'N2.1 – Non soggette (artt. 7-7septies)',
+    'N2.2': 'N2.2 – Non soggette (altri casi)',
+    'N3.1': 'N3.1 – Non imponibili: esportazioni',
+    'N3.2': 'N3.2 – Non imponibili: cessioni intracomunitarie',
+    'N3.3': 'N3.3 – Non imponibili: verso San Marino',
+    'N3.4': 'N3.4 – Non imponibili: assimilate a esportazioni',
+    'N3.5': 'N3.5 – Non imponibili: dichiarazione d\'intento',
+    'N3.6': 'N3.6 – Non imponibili: altre operazioni',
+    N4: 'N4 – Esenti',
+    N5: 'N5 – Regime del margine',
+    'N6.1': 'N6.1 – Reverse charge: rottami',
+    'N6.2': 'N6.2 – Reverse charge: oro e argento',
+    'N6.3': 'N6.3 – Reverse charge: subappalto edilizia',
+    'N6.4': 'N6.4 – Reverse charge: fabbricati',
+    'N6.5': 'N6.5 – Reverse charge: telefoni cellulari',
+    'N6.6': 'N6.6 – Reverse charge: prodotti elettronici',
+    'N6.7': 'N6.7 – Reverse charge: prestazioni comparto edile',
+    'N6.8': 'N6.8 – Reverse charge: settore energetico',
+    'N6.9': 'N6.9 – Reverse charge: altri casi',
+    N7: 'N7 – IVA assolta in altro stato UE',
+};
+
+/**
+ * Titolo leggibile: "Fattura 12/2026" se emessa, "Bozza #5" se ancora in bozza.
+ */
+export function invoiceTitle(invoice) {
+    const documentLabel = DOCUMENT_TYPES[invoice.document_type] ?? invoice.document_type;
+
+    return invoice.number ? `${documentLabel} ${invoice.number}/${invoice.fiscal_year}` : `Bozza #${invoice.id}`;
+}
+
+export function lineTotal(line) {
+    const discountMultiplier = 1 - Number(line.discount_percentage || 0) / 100;
+
+    return round2(Number(line.quantity || 0) * Number(line.unit_price || 0) * discountMultiplier);
+}
+
+/**
+ * Riepilogo IVA per aliquota, con lo stesso algoritmo del backend
+ * (IVA arrotondata per aliquota, non per riga).
+ *
+ * Nel form serve come anteprima: il calcolo che conta resta quello del server.
+ */
+export function vatSummary(lines) {
+    const taxableByRate = new Map();
+
+    lines.forEach((line) => {
+        const rate = Number(line.vat_rate || 0);
+        const total = line.total_price !== undefined ? Number(line.total_price) : lineTotal(line);
+
+        taxableByRate.set(rate, round2((taxableByRate.get(rate) ?? 0) + total));
+    });
+
+    const rows = [...taxableByRate.entries()]
+        .sort(([rateA], [rateB]) => rateB - rateA)
+        .map(([rate, taxable]) => ({ rate, taxable, vat: round2((taxable * rate) / 100) }));
+
+    const taxableAmount = round2(rows.reduce((sum, row) => sum + row.taxable, 0));
+    const vatAmount = round2(rows.reduce((sum, row) => sum + row.vat, 0));
+
+    return { rows, taxableAmount, vatAmount, totalAmount: round2(taxableAmount + vatAmount) };
+}
+
+function round2(value) {
+    return Math.round((value + Number.EPSILON) * 100) / 100;
+}
