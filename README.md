@@ -24,7 +24,21 @@ docker compose up -d                              # avvia app, nginx, db, redis
 docker compose exec app composer install          # dipendenze PHP
 docker compose exec app php artisan key:generate  # genera APP_KEY
 docker compose exec app php artisan migrate --seed  # crea le tabelle e l'utente di prova
+docker compose exec app npm install               # dipendenze frontend
+docker compose exec app npm run build             # compila Vue + Tailwind in public/build
 ```
+
+Apri http://localhost e accedi con `test@example.com` / `password`.
+
+### Sviluppo del frontend
+
+`npm run build` va rilanciato a ogni modifica. Per lavorare sul frontend conviene il dev server di Vite, che aggiorna il browser da solo a ogni salvataggio (hot reload):
+
+```sh
+docker compose exec app npm run dev               # lascialo aperto mentre lavori
+```
+
+> Quando il dev server è attivo esiste il file `public/hot`: Laravel carica gli asset da Vite (porta 5173) invece che da `public/build`. Fermando il dev server il file sparisce.
 
 I tool MCP di Laravel Boost (`.mcp.json`) girano anch'essi nel container: i container devono essere avviati.
 
@@ -173,6 +187,14 @@ Indice: `(invoice_id, created_at)` per leggere velocemente lo storico di una fat
 - Utente di prova dal seeder: `test@example.com` / `password` (`php artisan db:seed`).
 - Default di `Invoice` dichiarati anche nel model (`$attributes`), allineati alla migration.
 - Test in `tests/Feature/AuthApiTest.php`.
+
+### Step 5: frontend Vue
+
+- SPA in **Vue 3** + **Vue Router** + **Tailwind v4**, servita da Laravel (`resources/views/app.blade.php`, rotta catch-all in `routes/web.php`).
+- Parla con il backend solo tramite `/api/v1`, con token Bearer salvato in `localStorage`.
+- Pagine: login, elenco fatture (filtro per stato, paginazione), dettaglio (righe, riepilogo IVA, storico stati), creazione e modifica con righe dinamiche e anteprima dei totali.
+- Struttura in `resources/js/`: `api/` (chiamate HTTP), `stores/` (stato di autenticazione), `pages/`, `components/`, `utils/`.
+- Backend: `redirectGuestsTo('/login')` corregge il 500 sulle chiamate API non autenticate senza header JSON. Test in `tests/Feature/SpaTest.php`.
 
 ## Prossimi passi
 
