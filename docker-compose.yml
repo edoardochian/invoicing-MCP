@@ -7,8 +7,14 @@ services:
     working_dir: /var/www/html
     volumes:
       - .:/var/www/html
+      - ./docker/php/xdebug.ini:/usr/local/etc/php/conf.d/xdebug.ini:ro
     ports:
       - "5173:5173"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      XDEBUG_MODE: ${XDEBUG_MODE:-debug}
+      PHP_IDE_CONFIG: "serverName=invoicing-mcp"
     depends_on:
       db:
         condition: service_healthy
