@@ -43,4 +43,11 @@ class InvoicePolicy
             ? Response::allow()
             : Response::deny('Solo le fatture in bozza possono essere eliminate. Per annullare una fattura emessa, emetti una nota di credito.');
     }
+
+    public function issue(User $user, Invoice $invoice): Response
+    {
+        return $invoice->status === 'draft'
+            ? Response::allow()
+            : Response::deny('Solo le fatture in bozza possono essere emesse.');
+    }
 }

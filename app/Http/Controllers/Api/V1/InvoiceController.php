@@ -133,4 +133,38 @@ class InvoiceController extends Controller
             'total_amount' => round($taxableAmount + $vatAmount, 2),
         ]);
     }
+
+    /**
+     * Emette una bozza: assegna anno, numero progressivo e data di emissione.
+     *
+     * Il lock sulle fatture dell'anno impedisce che due emissioni contemporanee
+     * ricevano lo stesso numero.
+     */
+    public function issue(Request $request, Invoice $invoice): InvoiceResource
+    {
+        Gate::authorize('issue', $invoice);
+
+        DB::transaction(function () use ($request, $invoice): void {
+            $issueDate = today();
+
+            $lastNumber = Invoice::query()
+                ->where('fiscal_year', $issueDate->year)
+                ->lockForUpdate()
+                ->max(DB::raw('number + 0'));
+
+            $invoice->issue_date = $issueDate;
+            $invoice->fiscal_year = $issueDate->year;
+            $invoice->number = (string) ((int) $lastNumber + 1);
+            $invoice->status = 'issued';
+            $invoice->save();
+
+            $invoice->statusHistory()->create([
+                'from_status' => 'draft',
+                'to_status' => 'issued',
+                'changed_by' => $request->user()->id,
+            ]);
+        });
+
+        return new InvoiceResource($invoice->load(['details', 'statusHistory.changedBy']));
+    }
 }

@@ -152,4 +152,43 @@ class InvoiceApiTest extends TestCase
 
         $this->assertModelMissing($invoice);
     }
+
+    public function test_draft_can_be_issued(): void
+    {
+        $this->travelTo('2026-03-15');
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $invoice = Invoice::factory()->create();
+
+        $this->postJson(route('v1.invoices.issue', $invoice))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'issued')
+            ->assertJsonPath('data.number', '1')
+            ->assertJsonPath('data.fiscal_year', 2026)
+            ->assertJsonPath('data.issue_date', '2026-03-15');
+
+        $this->assertDatabaseHas('invoice_statuses', [
+            'invoice_id' => $invoice->id,
+            'from_status' => 'draft',
+            'to_status' => 'issued',
+            'changed_by' => $user->id,
+        ]);
+    }
+
+    public function test_issue_assigns_next_number_of_the_year(): void
+    {
+        $this->travelTo('2026-03-15');
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        Invoice::factory()->issued()->create([
+            'fiscal_year' => 2026,
+            'number' => '9',
+        ]);
+        $invoice = Invoice::factory()->create();
+
+        $this->postJson(route('v1.invoices.issue', $invoice))
+            ->assertOk()
+            ->assertJsonPath('data.number', '10')
+            ->assertJsonPath('data.fiscal_year', 2026);
+    }
 }
