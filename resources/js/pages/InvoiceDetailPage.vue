@@ -113,13 +113,13 @@ async function handleIssue() {
     <div v-else class="flex flex-col gap-6">
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
-                <RouterLink :to="{ name: 'invoices.index' }" class="text-sm font-medium text-slate-500 hover:text-slate-700">← Fatture</RouterLink>
+                <RouterLink :to="{ name: 'invoices.index' }" class="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">← Fatture</RouterLink>
                 <div class="mt-2 flex flex-wrap items-center gap-3">
                     <h1 class="text-2xl font-bold tracking-tight">{{ invoiceTitle(invoice) }}</h1>
                     <StatusBadge :status="invoice.status" />
                     <StatusBadge v-if="invoice.sdi_status" :status="invoice.sdi_status" field="sdi_status" />
                 </div>
-                <p class="mt-1 text-sm text-slate-500">Creata il {{ formatDateTime(invoice.created_at) }}</p>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Creata il {{ formatDateTime(invoice.created_at) }}</p>
             </div>
 
             <div v-if="isDraft" class="flex gap-2">
@@ -139,20 +139,20 @@ async function handleIssue() {
             <div class="flex flex-col gap-6 lg:col-span-2">
                 <section class="card grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
-                        <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">Tipo</p>
+                        <p class="text-xs font-medium tracking-wide text-gray-500 dark:text-gray-400 uppercase">Tipo</p>
                         <p class="mt-1 text-sm font-semibold">{{ DOCUMENT_TYPES[invoice.document_type] ?? invoice.document_type }}</p>
-                        <p class="text-xs text-slate-500">{{ invoice.document_type }}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ invoice.document_type }}</p>
                     </div>
                     <div>
-                        <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">Data emissione</p>
+                        <p class="text-xs font-medium tracking-wide text-gray-500 dark:text-gray-400 uppercase">Data emissione</p>
                         <p class="mt-1 text-sm font-semibold">{{ invoice.issue_date ? formatDate(invoice.issue_date) : 'Non emessa' }}</p>
                     </div>
                     <div>
-                        <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">Scadenza</p>
+                        <p class="text-xs font-medium tracking-wide text-gray-500 dark:text-gray-400 uppercase">Scadenza</p>
                         <p class="mt-1 text-sm font-semibold">{{ formatDate(invoice.due_date) }}</p>
                     </div>
                     <div>
-                        <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">ID SDI</p>
+                        <p class="text-xs font-medium tracking-wide text-gray-500 dark:text-gray-400 uppercase">ID SDI</p>
                         <p class="mt-1 truncate text-sm font-semibold">{{ invoice.sdi_identifier ?? '—' }}</p>
                     </div>
                 </section>
@@ -161,7 +161,7 @@ async function handleIssue() {
                     <h2 class="px-6 pt-5 pb-3 text-base font-semibold">Righe</h2>
                     <div class="overflow-x-auto">
                         <table class="w-full text-sm">
-                            <thead class="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                            <thead class="bg-gray-50 dark:bg-gray-800/50 text-left text-xs font-semibold tracking-wide text-gray-500 dark:text-gray-400 uppercase">
                                 <tr>
                                     <th class="px-6 py-3">#</th>
                                     <th class="px-6 py-3">Descrizione</th>
@@ -171,20 +171,20 @@ async function handleIssue() {
                                     <th class="px-6 py-3 text-right">Totale</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100">
+                            <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                                 <tr v-for="detail in invoice.details" :key="detail.id">
-                                    <td class="px-6 py-4 text-slate-400">{{ detail.line_number }}</td>
+                                    <td class="px-6 py-4 text-gray-400 dark:text-gray-500">{{ detail.line_number }}</td>
                                     <td class="px-6 py-4">
                                         <p class="font-medium">{{ detail.description }}</p>
-                                        <p v-if="detail.discount_percentage" class="text-xs text-emerald-600">Sconto {{ formatNumber(detail.discount_percentage, 2) }}%</p>
+                                        <p v-if="detail.discount_percentage" class="text-xs text-emerald-600 dark:text-emerald-400">Sconto {{ formatNumber(detail.discount_percentage, 2) }}%</p>
                                     </td>
                                     <td class="px-6 py-4 text-right whitespace-nowrap tabular-nums">
-                                        {{ formatNumber(detail.quantity) }} <span class="text-slate-400">{{ detail.unit_of_measure }}</span>
+                                        {{ formatNumber(detail.quantity) }} <span class="text-gray-400 dark:text-gray-500">{{ detail.unit_of_measure }}</span>
                                     </td>
                                     <td class="hidden px-6 py-4 text-right tabular-nums sm:table-cell">{{ formatMoney(detail.unit_price, invoice.currency) }}</td>
                                     <td class="px-6 py-4 text-right whitespace-nowrap">
                                         {{ formatNumber(detail.vat_rate, 2) }}%
-                                        <span v-if="detail.vat_nature" class="block text-xs text-slate-400">{{ detail.vat_nature }}</span>
+                                        <span v-if="detail.vat_nature" class="block text-xs text-gray-400 dark:text-gray-500">{{ detail.vat_nature }}</span>
                                     </td>
                                     <td class="px-6 py-4 text-right font-semibold tabular-nums">{{ formatMoney(detail.total_price, invoice.currency) }}</td>
                                 </tr>
@@ -195,7 +195,7 @@ async function handleIssue() {
 
                 <section v-if="invoice.notes" class="card p-6">
                     <h2 class="text-base font-semibold">Note</h2>
-                    <p class="mt-2 text-sm whitespace-pre-line text-slate-600">{{ invoice.notes }}</p>
+                    <p class="mt-2 text-sm whitespace-pre-line text-gray-600 dark:text-gray-400">{{ invoice.notes }}</p>
                 </section>
             </div>
 
@@ -203,19 +203,19 @@ async function handleIssue() {
                 <section class="card p-6">
                     <h2 class="text-base font-semibold">Totali</h2>
                     <dl class="mt-4 flex flex-col gap-2 text-sm">
-                        <div v-for="row in vatRows" :key="row.rate" class="flex justify-between text-slate-600">
+                        <div v-for="row in vatRows" :key="row.rate" class="flex justify-between text-gray-600 dark:text-gray-400">
                             <dt>IVA {{ row.rate }}% su {{ formatMoney(row.taxable, invoice.currency) }}</dt>
                             <dd class="tabular-nums">{{ formatMoney(row.vat, invoice.currency) }}</dd>
                         </div>
-                        <div class="mt-2 flex justify-between border-t border-slate-200 pt-3">
-                            <dt class="text-slate-600">Imponibile</dt>
+                        <div class="mt-2 flex justify-between border-t border-gray-200 dark:border-gray-800 pt-3">
+                            <dt class="text-gray-600 dark:text-gray-400">Imponibile</dt>
                             <dd class="font-medium tabular-nums">{{ formatMoney(invoice.taxable_amount, invoice.currency) }}</dd>
                         </div>
                         <div class="flex justify-between">
-                            <dt class="text-slate-600">IVA</dt>
+                            <dt class="text-gray-600 dark:text-gray-400">IVA</dt>
                             <dd class="font-medium tabular-nums">{{ formatMoney(invoice.vat_amount, invoice.currency) }}</dd>
                         </div>
-                        <div class="mt-2 flex items-baseline justify-between border-t border-slate-200 pt-3">
+                        <div class="mt-2 flex items-baseline justify-between border-t border-gray-200 dark:border-gray-800 pt-3">
                             <dt class="font-semibold">Totale documento</dt>
                             <dd class="text-2xl font-bold tracking-tight tabular-nums">{{ formatMoney(invoice.total_amount, invoice.currency) }}</dd>
                         </div>
@@ -237,7 +237,7 @@ async function handleIssue() {
                     </div>
 
                     <div v-if="invoice.allowed_sdi_statuses.length" class="flex flex-col gap-1.5">
-                        <label for="next-sdi-status" class="label">Esito SDI <span class="font-normal text-slate-400">(simulato)</span></label>
+                        <label for="next-sdi-status" class="label">Esito SDI <span class="font-normal text-gray-400 dark:text-gray-500">(simulato)</span></label>
                         <div class="flex gap-2">
                             <select id="next-sdi-status" v-model="transition.sdiStatus" class="input">
                                 <option value="" disabled>Scegli…</option>
@@ -248,7 +248,7 @@ async function handleIssue() {
                     </div>
 
                     <div class="flex flex-col gap-1.5">
-                        <label for="transition-reason" class="label">Motivazione <span class="font-normal text-slate-400">(facoltativa)</span></label>
+                        <label for="transition-reason" class="label">Motivazione <span class="font-normal text-gray-400 dark:text-gray-500">(facoltativa)</span></label>
                         <input id="transition-reason" v-model="transition.reason" type="text" class="input" maxlength="1000" />
                     </div>
                 </section>
@@ -257,21 +257,21 @@ async function handleIssue() {
                     <h2 class="text-base font-semibold">Storico stati</h2>
                     <ol class="mt-4 flex flex-col">
                         <li v-for="(change, index) in timeline" :key="change.id" class="relative flex gap-3 pb-5 last:pb-0">
-                            <span v-if="index < timeline.length - 1" class="absolute top-4 left-[7px] h-full w-px bg-slate-200" />
-                            <span class="relative mt-1 size-[15px] shrink-0 rounded-full border-4 border-white bg-indigo-500 ring-1 ring-indigo-200" />
+                            <span v-if="index < timeline.length - 1" class="absolute top-4 left-[7px] h-full w-px bg-gray-200 dark:bg-gray-800" />
+                            <span class="relative mt-1 size-[15px] shrink-0 rounded-full border-4 border-white dark:border-gray-900 bg-brand-500 ring-1 ring-brand-200 dark:ring-brand-500/40" />
                             <div class="text-sm">
                                 <p class="font-medium">
-                                    <span v-if="change.field === 'sdi_status'" class="mr-1 rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">SDI</span>
+                                    <span v-if="change.field === 'sdi_status'" class="mr-1 rounded bg-violet-50 dark:bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">SDI</span>
                                     <template v-if="change.from_status">{{ statusChangeLabel(change.field, change.from_status) }} → </template>
                                     {{ statusChangeLabel(change.field, change.to_status) }}
                                 </p>
-                                <p class="text-xs text-slate-500">
+                                <p class="text-xs text-gray-500 dark:text-gray-400">
                                     {{ formatDateTime(change.created_at) }} · {{ change.changed_by?.name ?? 'Sistema' }}
                                 </p>
-                                <p v-if="change.reason" class="mt-1 text-xs text-slate-600">{{ change.reason }}</p>
+                                <p v-if="change.reason" class="mt-1 text-xs text-gray-600 dark:text-gray-400">{{ change.reason }}</p>
                             </div>
                         </li>
-                        <li v-if="timeline.length === 0" class="text-sm text-slate-500">Nessun cambio di stato registrato.</li>
+                        <li v-if="timeline.length === 0" class="text-sm text-gray-500 dark:text-gray-400">Nessun cambio di stato registrato.</li>
                     </ol>
                 </section>
             </div>

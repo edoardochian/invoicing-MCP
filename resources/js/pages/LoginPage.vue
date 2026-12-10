@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { login } from '../api/auth';
 import AppLogo from '../components/AppLogo.vue';
 import ErrorAlert from '../components/ErrorAlert.vue';
+import ThemeToggle from '../components/ThemeToggle.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -31,26 +32,25 @@ async function handleSubmit() {
 
 <template>
     <div class="grid min-h-screen lg:grid-cols-2">
-        <section class="relative hidden overflow-hidden bg-indigo-700 lg:flex lg:flex-col lg:justify-between lg:p-12">
-            <div class="absolute -top-24 -right-24 size-96 rounded-full bg-indigo-500/40 blur-3xl" />
-            <div class="absolute -bottom-32 -left-20 size-96 rounded-full bg-violet-500/30 blur-3xl" />
-
-            <div class="relative flex items-center gap-3">
-                <AppLogo class="size-10 [&_rect]:fill-white/15" />
-                <span class="text-lg font-bold text-white">Fatturazione</span>
+        <section class="hidden border-r border-gray-800 bg-gray-900 lg:flex lg:flex-col lg:justify-between lg:p-12">
+            <div class="flex items-center gap-3">
+                <AppLogo class="size-10" />
+                <span class="text-lg font-semibold text-gray-50">Fatturazione</span>
             </div>
 
-            <div class="relative max-w-md">
-                <h1 class="text-4xl leading-tight font-bold text-white">Le tue fatture elettroniche, in ordine.</h1>
-                <p class="mt-4 text-lg text-indigo-100">
+            <div class="max-w-md">
+                <h1 class="text-4xl leading-tight font-semibold tracking-tight text-gray-50">Le tue fatture elettroniche, in ordine.</h1>
+                <p class="mt-4 text-lg text-gray-400">
                     Crea, controlla e segui ogni documento verso lo SDI, con i calcoli IVA fatti sempre nel modo giusto.
                 </p>
             </div>
 
-            <p class="relative text-sm text-indigo-200">FatturaPA · SDI · Laravel + Vue</p>
+            <p class="text-sm text-gray-500">FatturaPA · SDI · Laravel + Vue</p>
         </section>
 
-        <section class="flex items-center justify-center px-6 py-12">
+        <section class="relative flex items-center justify-center px-6 py-12">
+            <ThemeToggle class="absolute top-6 right-6" />
+
             <div class="w-full max-w-sm">
                 <div class="mb-8 flex items-center gap-3 lg:hidden">
                     <AppLogo class="size-10" />
@@ -58,7 +58,7 @@ async function handleSubmit() {
                 </div>
 
                 <h2 class="text-2xl font-bold tracking-tight">Bentornato</h2>
-                <p class="mt-1 text-sm text-slate-500">Accedi con le tue credenziali per continuare.</p>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Accedi con le tue credenziali per continuare.</p>
 
                 <form class="mt-8 flex flex-col gap-5" @submit.prevent="handleSubmit">
                     <ErrorAlert :message="errorMessage" />

@@ -8,7 +8,7 @@ const props = defineProps({
     field: { type: String, default: 'status' },
 });
 
-const config = computed(() => (props.field === 'sdi_status' ? SDI_STATUSES : STATUSES)[props.status] ?? { label: props.status, tone: 'bg-slate-100 text-slate-700 ring-slate-500/20' });
+const config = computed(() => (props.field === 'sdi_status' ? SDI_STATUSES : STATUSES)[props.status] ?? { label: props.status, tone: 'bg-gray-100 text-gray-700 ring-gray-500/20' });
 </script>
 
 <template>
