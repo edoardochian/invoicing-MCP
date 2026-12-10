@@ -144,14 +144,14 @@ const cancelRoute = computed(() => (isEditing.value ? { name: 'invoices.show', p
 
     <div v-else-if="isLocked" class="card flex flex-col items-start gap-3 p-6">
         <h1 class="text-lg font-semibold">{{ invoiceTitle(loadedInvoice) }} non è modificabile</h1>
-        <p class="text-sm text-slate-600">Solo le fatture in bozza si possono modificare. Per correggere una fattura emessa si emette una nota di credito.</p>
+        <p class="text-sm text-gray-600 dark:text-gray-400">Solo le fatture in bozza si possono modificare. Per correggere una fattura emessa si emette una nota di credito.</p>
         <RouterLink :to="cancelRoute" class="btn-secondary">Torna alla fattura</RouterLink>
     </div>
 
     <form v-else class="flex flex-col gap-6" @submit.prevent="handleSubmit">
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
-                <RouterLink :to="cancelRoute" class="text-sm font-medium text-slate-500 hover:text-slate-700">← Indietro</RouterLink>
+                <RouterLink :to="cancelRoute" class="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">← Indietro</RouterLink>
                 <h1 class="mt-2 text-2xl font-bold tracking-tight">
                     {{ isEditing ? `Modifica ${invoiceTitle(loadedInvoice)}` : 'Nuova fattura' }}
                 </h1>
@@ -170,17 +170,17 @@ const cancelRoute = computed(() => (isEditing.value ? { name: 'invoices.show', p
                             <select id="document_type" v-model="form.document_type" class="input" :class="{ 'input-error': fieldError('document_type') }">
                                 <option v-for="(label, code) in DOCUMENT_TYPES" :key="code" :value="code">{{ code }} – {{ label }}</option>
                             </select>
-                            <p v-if="fieldError('document_type')" class="mt-1 text-xs text-red-600">{{ fieldError('document_type') }}</p>
+                            <p v-if="fieldError('document_type')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('document_type') }}</p>
                         </div>
 
                         <div>
                             <label for="due_date" class="label">Scadenza pagamento</label>
                             <input id="due_date" v-model="form.due_date" type="date" class="input" :class="{ 'input-error': fieldError('due_date') }" />
-                            <p v-if="fieldError('due_date')" class="mt-1 text-xs text-red-600">{{ fieldError('due_date') }}</p>
+                            <p v-if="fieldError('due_date')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('due_date') }}</p>
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label for="notes" class="label">Note <span class="font-normal text-slate-400">(facoltative)</span></label>
+                            <label for="notes" class="label">Note <span class="font-normal text-gray-400 dark:text-gray-500">(facoltative)</span></label>
                             <textarea id="notes" v-model="form.notes" rows="2" class="input" maxlength="2000" placeholder="Es. riferimento ordine, causale…" />
                         </div>
                     </div>
@@ -189,19 +189,19 @@ const cancelRoute = computed(() => (isEditing.value ? { name: 'invoices.show', p
                 <section class="card p-6">
                     <div class="flex items-center justify-between">
                         <h2 class="text-base font-semibold">Righe</h2>
-                        <span class="text-sm text-slate-500">{{ form.details.length }} {{ form.details.length === 1 ? 'riga' : 'righe' }}</span>
+                        <span class="text-sm text-gray-500 dark:text-gray-400">{{ form.details.length }} {{ form.details.length === 1 ? 'riga' : 'righe' }}</span>
                     </div>
-                    <p v-if="fieldError('details')" class="mt-2 text-sm text-red-600">{{ fieldError('details') }}</p>
+                    <p v-if="fieldError('details')" class="mt-2 text-sm text-red-600 dark:text-red-400">{{ fieldError('details') }}</p>
 
                     <div class="mt-5 flex flex-col gap-4">
-                        <div v-for="(line, index) in form.details" :key="line.key" class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                        <div v-for="(line, index) in form.details" :key="line.key" class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-800/30 p-4">
                             <div class="mb-3 flex items-center justify-between">
-                                <span class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Riga {{ index + 1 }}</span>
+                                <span class="text-xs font-semibold tracking-wide text-gray-500 dark:text-gray-400 uppercase">Riga {{ index + 1 }}</span>
                                 <div class="flex items-center gap-3">
                                     <span class="text-sm font-semibold tabular-nums">{{ formatMoney(lineTotal(line)) }}</span>
                                     <button
                                         type="button"
-                                        class="rounded-md p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-30"
+                                        class="rounded-md p-1 text-gray-400 dark:text-gray-500 transition hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 disabled:pointer-events-none disabled:opacity-30"
                                         :disabled="form.details.length === 1"
                                         title="Rimuovi riga"
                                         @click="removeLine(index)"
@@ -226,7 +226,7 @@ const cancelRoute = computed(() => (isEditing.value ? { name: 'invoices.show', p
                                         :class="{ 'input-error': fieldError(`details.${index}.description`) }"
                                         placeholder="Es. Consulenza sviluppo software"
                                     />
-                                    <p v-if="fieldError(`details.${index}.description`)" class="mt-1 text-xs text-red-600">{{ fieldError(`details.${index}.description`) }}</p>
+                                    <p v-if="fieldError(`details.${index}.description`)" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError(`details.${index}.description`) }}</p>
                                 </div>
 
                                 <div class="sm:col-span-2">
@@ -284,7 +284,7 @@ const cancelRoute = computed(() => (isEditing.value ? { name: 'invoices.show', p
                                 </div>
 
                                 <div v-if="Number(line.vat_rate) === 0" class="col-span-2 sm:col-span-12">
-                                    <label :for="`nature-${line.key}`" class="label">Natura IVA <span class="font-normal text-slate-400">(obbligatoria con IVA 0%)</span></label>
+                                    <label :for="`nature-${line.key}`" class="label">Natura IVA <span class="font-normal text-gray-400 dark:text-gray-500">(obbligatoria con IVA 0%)</span></label>
                                     <select
                                         :id="`nature-${line.key}`"
                                         v-model="line.vat_nature"
@@ -295,7 +295,7 @@ const cancelRoute = computed(() => (isEditing.value ? { name: 'invoices.show', p
                                         <option value="" disabled>Seleziona la natura…</option>
                                         <option v-for="(label, code) in VAT_NATURES" :key="code" :value="code">{{ label }}</option>
                                     </select>
-                                    <p v-if="fieldError(`details.${index}.vat_nature`)" class="mt-1 text-xs text-red-600">{{ fieldError(`details.${index}.vat_nature`) }}</p>
+                                    <p v-if="fieldError(`details.${index}.vat_nature`)" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError(`details.${index}.vat_nature`) }}</p>
                                 </div>
                             </div>
                         </div>
@@ -314,25 +314,25 @@ const cancelRoute = computed(() => (isEditing.value ? { name: 'invoices.show', p
                 <h2 class="text-base font-semibold">Riepilogo</h2>
 
                 <dl class="mt-4 flex flex-col gap-2 text-sm">
-                    <div v-for="row in summary.rows" :key="row.rate" class="flex justify-between text-slate-600">
+                    <div v-for="row in summary.rows" :key="row.rate" class="flex justify-between text-gray-600 dark:text-gray-400">
                         <dt>Imponibile {{ row.rate }}%</dt>
                         <dd class="tabular-nums">{{ formatMoney(row.taxable) }}</dd>
                     </div>
-                    <div class="mt-2 flex justify-between border-t border-slate-200 pt-3">
-                        <dt class="text-slate-600">Imponibile</dt>
+                    <div class="mt-2 flex justify-between border-t border-gray-200 dark:border-gray-800 pt-3">
+                        <dt class="text-gray-600 dark:text-gray-400">Imponibile</dt>
                         <dd class="font-medium tabular-nums">{{ formatMoney(summary.taxableAmount) }}</dd>
                     </div>
                     <div class="flex justify-between">
-                        <dt class="text-slate-600">IVA</dt>
+                        <dt class="text-gray-600 dark:text-gray-400">IVA</dt>
                         <dd class="font-medium tabular-nums">{{ formatMoney(summary.vatAmount) }}</dd>
                     </div>
-                    <div class="mt-2 flex items-baseline justify-between border-t border-slate-200 pt-3">
+                    <div class="mt-2 flex items-baseline justify-between border-t border-gray-200 dark:border-gray-800 pt-3">
                         <dt class="font-semibold">Totale</dt>
                         <dd class="text-2xl font-bold tracking-tight tabular-nums">{{ formatMoney(summary.totalAmount) }}</dd>
                     </div>
                 </dl>
 
-                <p class="mt-3 text-xs text-slate-400">Anteprima: i totali definitivi li calcola il server al salvataggio.</p>
+                <p class="mt-3 text-xs text-gray-400 dark:text-gray-500">Anteprima: i totali definitivi li calcola il server al salvataggio.</p>
 
                 <div class="mt-6 flex flex-col gap-2">
                     <button type="submit" class="btn-primary w-full py-2.5" :disabled="isSubmitting">

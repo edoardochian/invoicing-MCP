@@ -4,25 +4,25 @@
 
 /** Ciclo di vita e incasso: deve combaciare con app/Enums/InvoiceStatus.php. */
 export const STATUSES = {
-    draft: { label: 'Bozza', tone: 'bg-slate-100 text-slate-700 ring-slate-500/20' },
-    issued: { label: 'Emessa', tone: 'bg-indigo-50 text-indigo-700 ring-indigo-600/20' },
-    partially_paid: { label: 'Pagata in parte', tone: 'bg-teal-50 text-teal-700 ring-teal-600/20' },
-    paid: { label: 'Pagata', tone: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' },
-    overdue: { label: 'Scaduta', tone: 'bg-red-50 text-red-700 ring-red-600/20' },
-    disputed: { label: 'Contestata', tone: 'bg-orange-50 text-orange-700 ring-orange-600/20' },
-    uncollectible: { label: 'Inesigibile', tone: 'bg-rose-50 text-rose-700 ring-rose-600/20' },
-    credited: { label: 'Stornata', tone: 'bg-slate-100 text-slate-600 ring-slate-500/20' },
+    draft: { label: 'Bozza', tone: 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 ring-gray-500/20 dark:ring-gray-400/20' },
+    issued: { label: 'Emessa', tone: 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 ring-sky-600/20 dark:ring-sky-400/30' },
+    partially_paid: { label: 'Pagata in parte', tone: 'bg-teal-50 dark:bg-teal-500/10 text-teal-700 dark:text-teal-300 ring-teal-600/20 dark:ring-teal-400/30' },
+    paid: { label: 'Pagata', tone: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20 dark:ring-emerald-400/30' },
+    overdue: { label: 'Scaduta', tone: 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 ring-red-600/20 dark:ring-red-400/30' },
+    disputed: { label: 'Contestata', tone: 'bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-300 ring-orange-600/20 dark:ring-orange-400/30' },
+    uncollectible: { label: 'Inesigibile', tone: 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-rose-600/20 dark:ring-rose-400/30' },
+    credited: { label: 'Stornata', tone: 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 ring-gray-500/20 dark:ring-gray-400/20' },
 };
 
 /** Esito della trasmissione SDI: deve combaciare con app/Enums/SdiStatus.php. */
 export const SDI_STATUSES = {
-    sent: { label: 'Inviata allo SDI', tone: 'bg-violet-50 text-violet-700 ring-violet-600/20' },
-    rejected: { label: 'Scartata (NS)', tone: 'bg-red-50 text-red-700 ring-red-600/20' },
-    delivered: { label: 'Consegnata (RC)', tone: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' },
-    not_delivered: { label: 'Mancata consegna (MC)', tone: 'bg-amber-50 text-amber-700 ring-amber-600/20' },
-    accepted: { label: 'Accettata (EC01)', tone: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' },
-    refused: { label: 'Rifiutata (EC02)', tone: 'bg-red-50 text-red-700 ring-red-600/20' },
-    deadline_passed: { label: 'Decorrenza termini (DT)', tone: 'bg-slate-100 text-slate-700 ring-slate-500/20' },
+    sent: { label: 'Inviata allo SDI', tone: 'bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-300 ring-violet-600/20 dark:ring-violet-400/30' },
+    rejected: { label: 'Scartata (NS)', tone: 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 ring-red-600/20 dark:ring-red-400/30' },
+    delivered: { label: 'Consegnata (RC)', tone: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20 dark:ring-emerald-400/30' },
+    not_delivered: { label: 'Mancata consegna (MC)', tone: 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-amber-600/20 dark:ring-amber-400/30' },
+    accepted: { label: 'Accettata (EC01)', tone: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20 dark:ring-emerald-400/30' },
+    refused: { label: 'Rifiutata (EC02)', tone: 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 ring-red-600/20 dark:ring-red-400/30' },
+    deadline_passed: { label: 'Decorrenza termini (DT)', tone: 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 ring-gray-500/20 dark:ring-gray-400/20' },
 };
 
 /**
