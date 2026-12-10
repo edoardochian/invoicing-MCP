@@ -2,21 +2,37 @@
  * Etichette e regole di dominio delle fatture lato frontend.
  */
 
+/** Ciclo di vita e incasso: deve combaciare con app/Enums/InvoiceStatus.php. */
 export const STATUSES = {
     draft: { label: 'Bozza', tone: 'bg-slate-100 text-slate-700 ring-slate-500/20' },
-    pending_approval: { label: 'In approvazione', tone: 'bg-amber-50 text-amber-700 ring-amber-600/20' },
-    approved: { label: 'Approvata', tone: 'bg-sky-50 text-sky-700 ring-sky-600/20' },
     issued: { label: 'Emessa', tone: 'bg-indigo-50 text-indigo-700 ring-indigo-600/20' },
-    sent: { label: 'Inviata', tone: 'bg-violet-50 text-violet-700 ring-violet-600/20' },
-    viewed: { label: 'Visualizzata', tone: 'bg-violet-50 text-violet-700 ring-violet-600/20' },
     partially_paid: { label: 'Pagata in parte', tone: 'bg-teal-50 text-teal-700 ring-teal-600/20' },
     paid: { label: 'Pagata', tone: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' },
     overdue: { label: 'Scaduta', tone: 'bg-red-50 text-red-700 ring-red-600/20' },
     disputed: { label: 'Contestata', tone: 'bg-orange-50 text-orange-700 ring-orange-600/20' },
-    credited: { label: 'Stornata', tone: 'bg-slate-100 text-slate-600 ring-slate-500/20' },
-    cancelled: { label: 'Annullata', tone: 'bg-slate-100 text-slate-500 ring-slate-500/20' },
     uncollectible: { label: 'Inesigibile', tone: 'bg-rose-50 text-rose-700 ring-rose-600/20' },
+    credited: { label: 'Stornata', tone: 'bg-slate-100 text-slate-600 ring-slate-500/20' },
 };
+
+/** Esito della trasmissione SDI: deve combaciare con app/Enums/SdiStatus.php. */
+export const SDI_STATUSES = {
+    sent: { label: 'Inviata allo SDI', tone: 'bg-violet-50 text-violet-700 ring-violet-600/20' },
+    rejected: { label: 'Scartata (NS)', tone: 'bg-red-50 text-red-700 ring-red-600/20' },
+    delivered: { label: 'Consegnata (RC)', tone: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' },
+    not_delivered: { label: 'Mancata consegna (MC)', tone: 'bg-amber-50 text-amber-700 ring-amber-600/20' },
+    accepted: { label: 'Accettata (EC01)', tone: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' },
+    refused: { label: 'Rifiutata (EC02)', tone: 'bg-red-50 text-red-700 ring-red-600/20' },
+    deadline_passed: { label: 'Decorrenza termini (DT)', tone: 'bg-slate-100 text-slate-700 ring-slate-500/20' },
+};
+
+/**
+ * Etichetta di uno stato dello storico, guardando su quale asse è avvenuto il cambio.
+ */
+export function statusChangeLabel(field, value) {
+    const statuses = field === 'sdi_status' ? SDI_STATUSES : STATUSES;
+
+    return statuses[value]?.label ?? value;
+}
 
 export const DOCUMENT_TYPES = {
     TD01: 'Fattura',

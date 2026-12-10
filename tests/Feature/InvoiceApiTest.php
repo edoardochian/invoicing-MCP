@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\InvoiceStatus;
 use App\Models\Invoice;
 use App\Models\InvoiceDetail;
 use App\Models\User;
@@ -190,5 +191,45 @@ class InvoiceApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.number', '10')
             ->assertJsonPath('data.fiscal_year', 2026);
+    }
+
+    public function test_issue_numbering_restarts_each_year(): void
+    {
+        $this->travelTo('2026-01-02');
+        Sanctum::actingAs(User::factory()->create());
+        Invoice::factory()->issued()->create([
+            'fiscal_year' => 2025,
+            'number' => '57',
+        ]);
+        $invoice = Invoice::factory()->create();
+
+        $this->postJson(route('v1.invoices.issue', $invoice))
+            ->assertOk()
+            ->assertJsonPath('data.number', '1')
+            ->assertJsonPath('data.fiscal_year', 2026);
+    }
+
+    public function test_issued_invoice_cannot_be_issued_again(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $invoice = Invoice::factory()->issued()->create();
+
+        $this->postJson(route('v1.invoices.issue', $invoice))
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Solo le fatture in bozza possono essere emesse.');
+
+        $this->assertDatabaseMissing('invoice_statuses', [
+            'invoice_id' => $invoice->id,
+            'to_status' => 'issued',
+        ]);
+    }
+
+    public function test_guests_cannot_issue_invoices(): void
+    {
+        $invoice = Invoice::factory()->create();
+
+        $this->postJson(route('v1.invoices.issue', $invoice))->assertUnauthorized();
+
+        $this->assertSame(InvoiceStatus::Draft, $invoice->fresh()->status);
     }
 }

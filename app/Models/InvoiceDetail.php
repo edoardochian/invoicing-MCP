@@ -67,4 +67,16 @@ class InvoiceDetail extends Model
     {
         return $this->belongsTo(Invoice::class);
     }
+
+    /**
+     * Totale di riga: quantità × prezzo, meno lo sconto, arrotondato al centesimo.
+     *
+     * Lo calcola sempre il server: il valore inviato dal client non è fidato.
+     */
+    public static function calculateTotalPrice(float|int|string $quantity, float|int|string $unitPrice, float|int|string|null $discountPercentage): float
+    {
+        $discountMultiplier = 1 - ((float) ($discountPercentage ?? 0) / 100);
+
+        return round((float) $quantity * (float) $unitPrice * $discountMultiplier, 2);
+    }
 }

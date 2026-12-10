@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\InvoiceStatus;
 use App\Models\Invoice;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -30,7 +31,7 @@ class InvoiceFactory extends Factory
             'taxable_amount' => $taxableAmount,
             'vat_amount' => $vatAmount,
             'total_amount' => round($taxableAmount + $vatAmount, 2),
-            'status' => 'draft',
+            'status' => InvoiceStatus::Draft,
             'notes' => null,
         ];
     }
@@ -48,7 +49,7 @@ class InvoiceFactory extends Factory
                 'number' => (string) fake()->unique()->numberBetween(1, 99999),
                 'issue_date' => $issueDate,
                 'due_date' => (clone $issueDate)->modify('+30 days'),
-                'status' => 'issued',
+                'status' => InvoiceStatus::Issued,
             ];
         });
     }

@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\InvoiceStatus;
+use App\Enums\SdiStatus;
+use App\Exceptions\InvalidStatusTransition;
 use Database\Factories\InvoiceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
@@ -9,12 +12,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Testata della fattura elettronica (FatturaPA).
  *
- * `status` non è fillable di proposito: deve cambiare solo tramite una transizione
- * di stato, che scrive anche una riga in `invoice_statuses`.
+ * `status` e `sdi_status` non sono fillable di proposito: cambiano solo tramite
+ * transitionTo() e transitionSdiTo(), che controllano la macchina a stati e scrivono
+ * anche una riga di storico in `invoice_statuses`.
  *
  * @property int $id
  * @property string $document_type
@@ -26,14 +31,15 @@ use Illuminate\Support\Carbon;
  * @property string $taxable_amount
  * @property string $vat_amount
  * @property string $total_amount
- * @property string $status
+ * @property InvoiceStatus $status
+ * @property SdiStatus|null $sdi_status
  * @property string|null $sdi_identifier
  * @property string|null $sdi_filename
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, InvoiceDetail> $details
- * @property-read Collection<int, InvoiceStatus> $statusHistory
+ * @property-read Collection<int, InvoiceStatusChange> $statusHistory
  */
 #[Fillable([
     'document_type',
@@ -80,6 +86,8 @@ class Invoice extends Model
             'taxable_amount' => 'decimal:2',
             'vat_amount' => 'decimal:2',
             'total_amount' => 'decimal:2',
+            'status' => InvoiceStatus::class,
+            'sdi_status' => SdiStatus::class,
         ];
     }
 
@@ -96,10 +104,96 @@ class Invoice extends Model
     /**
      * Storico dei cambi di stato, dal più vecchio.
      *
-     * @return HasMany<InvoiceStatus, $this>
+     * @return HasMany<InvoiceStatusChange, $this>
      */
     public function statusHistory(): HasMany
     {
-        return $this->hasMany(InvoiceStatus::class)->orderBy('created_at')->orderBy('id');
+        return $this->hasMany(InvoiceStatusChange::class)->orderBy('created_at')->orderBy('id');
+    }
+
+    /**
+     * Ricalcola imponibile, IVA e totale a partire dalle righe salvate.
+     *
+     * L'IVA si arrotonda per aliquota (come nel riepilogo FatturaPA), non per riga.
+     */
+    public function recalculateTotals(): void
+    {
+        /** @var array<string, float> $taxableByVatRate */
+        $taxableByVatRate = [];
+
+        foreach ($this->details()->get(['total_price', 'vat_rate']) as $detail) {
+            $vatRate = (string) (float) $detail->vat_rate;
+            $taxableByVatRate[$vatRate] = ($taxableByVatRate[$vatRate] ?? 0) + (float) $detail->total_price;
+        }
+
+        $vatAmount = 0.0;
+
+        foreach ($taxableByVatRate as $vatRate => $taxable) {
+            $vatAmount += round($taxable * (float) $vatRate / 100, 2);
+        }
+
+        $taxableAmount = round(array_sum($taxableByVatRate), 2);
+
+        $this->update([
+            'taxable_amount' => $taxableAmount,
+            'vat_amount' => round($vatAmount, 2),
+            'total_amount' => round($taxableAmount + $vatAmount, 2),
+        ]);
+    }
+
+    /**
+     * Cambia lo stato del ciclo di vita e lo registra nello storico, in un'unica transazione.
+     *
+     * @throws InvalidStatusTransition se la macchina a stati non consente il passaggio
+     */
+    public function transitionTo(InvoiceStatus $to, ?User $changedBy = null, ?string $reason = null): void
+    {
+        $from = $this->status;
+
+        if (! $from->canTransitionTo($to)) {
+            throw InvalidStatusTransition::between('stato', $from->value, $to->value);
+        }
+
+        DB::transaction(function () use ($from, $to, $changedBy, $reason): void {
+            $this->status = $to;
+            $this->save();
+
+            $this->recordStatusChange('status', $from->value, $to->value, $changedBy, $reason);
+        });
+    }
+
+    /**
+     * Registra un esito della trasmissione SDI. Solo le fatture emesse si trasmettono.
+     *
+     * @throws InvalidStatusTransition se la fattura è in bozza o il passaggio non è consentito
+     */
+    public function transitionSdiTo(SdiStatus $to, ?User $changedBy = null, ?string $reason = null): void
+    {
+        $from = $this->sdi_status;
+
+        if ($this->status === InvoiceStatus::Draft || ! SdiStatus::canTransition($from, $to)) {
+            throw InvalidStatusTransition::between('stato SDI', $from?->value, $to->value);
+        }
+
+        DB::transaction(function () use ($from, $to, $changedBy, $reason): void {
+            $this->sdi_status = $to;
+            $this->save();
+
+            $this->recordStatusChange('sdi_status', $from?->value, $to->value, $changedBy, $reason);
+        });
+    }
+
+    /**
+     * @param  'status'|'sdi_status'  $field
+     */
+    private function recordStatusChange(string $field, ?string $from, string $to, ?User $changedBy, ?string $reason): void
+    {
+        $this->statusHistory()->create([
+            'field' => $field,
+            'from_status' => $from,
+            'to_status' => $to,
+            'reason' => $reason,
+            'changed_by' => $changedBy?->id,
+        ]);
     }
 }

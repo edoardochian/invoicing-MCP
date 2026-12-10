@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use Database\Factories\InvoiceStatusFactory;
+use Database\Factories\InvoiceStatusChangeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,8 +12,11 @@ use Illuminate\Support\Carbon;
 /**
  * Un cambio di stato della fattura. Append-only: le righe non si aggiornano mai.
  *
+ * `field` dice quale asse è cambiato: "status" (ciclo di vita) o "sdi_status" (trasmissione SDI).
+ *
  * @property int $id
  * @property int $invoice_id
+ * @property 'status'|'sdi_status' $field
  * @property string|null $from_status
  * @property string $to_status
  * @property string|null $reason
@@ -23,20 +26,32 @@ use Illuminate\Support\Carbon;
  * @property-read User|null $changedBy
  */
 #[Fillable([
+    'field',
     'from_status',
     'to_status',
     'reason',
     'changed_by',
 ])]
-class InvoiceStatus extends Model
+class InvoiceStatusChange extends Model
 {
-    /** @use HasFactory<InvoiceStatusFactory> */
+    protected $table = 'invoice_statuses';
+
+    /** @use HasFactory<InvoiceStatusChangeFactory> */
     use HasFactory;
 
     /**
      * La tabella non ha la colonna `updated_at`.
      */
     public const UPDATED_AT = null;
+
+    /**
+     * Default allineato alla migration.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'field' => 'status',
+    ];
 
     /**
      * @return BelongsTo<Invoice, $this>

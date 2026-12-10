@@ -1,12 +1,12 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { deleteInvoice, getInvoice, issueInvoice } from '../api/invoices';
+import { changeInvoiceSdiStatus, changeInvoiceStatus, deleteInvoice, getInvoice, issueInvoice } from '../api/invoices';
 import ErrorAlert from '../components/ErrorAlert.vue';
 import LoadingState from '../components/LoadingState.vue';
 import StatusBadge from '../components/StatusBadge.vue';
 import { formatDate, formatDateTime, formatMoney, formatNumber } from '../utils/format';
-import { DOCUMENT_TYPES, STATUSES, invoiceTitle, vatSummary } from '../utils/invoice';
+import { DOCUMENT_TYPES, SDI_STATUSES, STATUSES, invoiceTitle, statusChangeLabel, vatSummary } from '../utils/invoice';
 
 const props = defineProps({
     id: { type: String, required: true },
@@ -20,6 +20,8 @@ const errorMessage = ref(null);
 const actionErrorMessage = ref(null);
 const isDeleting = ref(false);
 const isIssuing = ref(false);
+const isChangingStatus = ref(false);
+const transition = ref({ status: '', sdiStatus: '', reason: '' });
 
 const isDraft = computed(() => invoice.value?.status === 'draft');
 const vatRows = computed(() => (invoice.value ? vatSummary(invoice.value.details).rows : []));
@@ -52,6 +54,29 @@ async function handleDelete() {
         actionErrorMessage.value = error.message;
     } finally {
         isDeleting.value = false;
+    }
+}
+
+/**
+ * Cambia lo stato su uno dei due assi. Le opzioni nei menu arrivano dal server
+ * (allowed_statuses, allowed_sdi_statuses): il frontend non conosce la macchina a stati.
+ */
+async function handleTransition(field) {
+    isChangingStatus.value = true;
+    actionErrorMessage.value = null;
+
+    try {
+        const reason = transition.value.reason || null;
+
+        invoice.value = field === 'sdi_status'
+            ? await changeInvoiceSdiStatus(invoice.value.id, transition.value.sdiStatus, reason)
+            : await changeInvoiceStatus(invoice.value.id, transition.value.status, reason);
+
+        transition.value = { status: '', sdiStatus: '', reason: '' };
+    } catch (error) {
+        actionErrorMessage.value = error.fieldError?.(field) ?? error.message;
+    } finally {
+        isChangingStatus.value = false;
     }
 }
 
@@ -92,6 +117,7 @@ async function handleIssue() {
                 <div class="mt-2 flex flex-wrap items-center gap-3">
                     <h1 class="text-2xl font-bold tracking-tight">{{ invoiceTitle(invoice) }}</h1>
                     <StatusBadge :status="invoice.status" />
+                    <StatusBadge v-if="invoice.sdi_status" :status="invoice.sdi_status" field="sdi_status" />
                 </div>
                 <p class="mt-1 text-sm text-slate-500">Creata il {{ formatDateTime(invoice.created_at) }}</p>
             </div>
@@ -196,6 +222,37 @@ async function handleIssue() {
                     </dl>
                 </section>
 
+                <section v-if="invoice.allowed_statuses.length || invoice.allowed_sdi_statuses.length" class="card flex flex-col gap-4 p-6">
+                    <h2 class="text-base font-semibold">Cambia stato</h2>
+
+                    <div v-if="invoice.allowed_statuses.length" class="flex flex-col gap-1.5">
+                        <label for="next-status" class="label">Stato</label>
+                        <div class="flex gap-2">
+                            <select id="next-status" v-model="transition.status" class="input">
+                                <option value="" disabled>Scegli…</option>
+                                <option v-for="status in invoice.allowed_statuses" :key="status" :value="status">{{ STATUSES[status]?.label ?? status }}</option>
+                            </select>
+                            <button type="button" class="btn-primary shrink-0" :disabled="!transition.status || isChangingStatus" @click="handleTransition('status')">Applica</button>
+                        </div>
+                    </div>
+
+                    <div v-if="invoice.allowed_sdi_statuses.length" class="flex flex-col gap-1.5">
+                        <label for="next-sdi-status" class="label">Esito SDI <span class="font-normal text-slate-400">(simulato)</span></label>
+                        <div class="flex gap-2">
+                            <select id="next-sdi-status" v-model="transition.sdiStatus" class="input">
+                                <option value="" disabled>Scegli…</option>
+                                <option v-for="status in invoice.allowed_sdi_statuses" :key="status" :value="status">{{ SDI_STATUSES[status]?.label ?? status }}</option>
+                            </select>
+                            <button type="button" class="btn-primary shrink-0" :disabled="!transition.sdiStatus || isChangingStatus" @click="handleTransition('sdi_status')">Applica</button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-1.5">
+                        <label for="transition-reason" class="label">Motivazione <span class="font-normal text-slate-400">(facoltativa)</span></label>
+                        <input id="transition-reason" v-model="transition.reason" type="text" class="input" maxlength="1000" />
+                    </div>
+                </section>
+
                 <section class="card p-6">
                     <h2 class="text-base font-semibold">Storico stati</h2>
                     <ol class="mt-4 flex flex-col">
@@ -204,8 +261,9 @@ async function handleIssue() {
                             <span class="relative mt-1 size-[15px] shrink-0 rounded-full border-4 border-white bg-indigo-500 ring-1 ring-indigo-200" />
                             <div class="text-sm">
                                 <p class="font-medium">
-                                    <template v-if="change.from_status">{{ STATUSES[change.from_status]?.label ?? change.from_status }} → </template>
-                                    {{ STATUSES[change.to_status]?.label ?? change.to_status }}
+                                    <span v-if="change.field === 'sdi_status'" class="mr-1 rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">SDI</span>
+                                    <template v-if="change.from_status">{{ statusChangeLabel(change.field, change.from_status) }} → </template>
+                                    {{ statusChangeLabel(change.field, change.to_status) }}
                                 </p>
                                 <p class="text-xs text-slate-500">
                                     {{ formatDateTime(change.created_at) }} · {{ change.changed_by?.name ?? 'Sistema' }}

@@ -3,13 +3,13 @@
 namespace Database\Factories;
 
 use App\Models\Invoice;
-use App\Models\InvoiceStatus;
+use App\Models\InvoiceStatusChange;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<InvoiceStatus>
+ * @extends Factory<InvoiceStatusChange>
  */
-class InvoiceStatusFactory extends Factory
+class InvoiceStatusChangeFactory extends Factory
 {
     /**
      * Primo stato di una fattura: creazione della bozza, senza utente (automatico).
