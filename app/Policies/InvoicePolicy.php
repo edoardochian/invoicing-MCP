@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\InvoiceStatus;
 use App\Models\Invoice;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -32,22 +33,33 @@ class InvoicePolicy
 
     public function update(User $user, Invoice $invoice): Response
     {
-        return $invoice->status === 'draft'
+        return $invoice->status === InvoiceStatus::Draft
             ? Response::allow()
             : Response::deny('Solo le fatture in bozza possono essere modificate.');
     }
 
     public function delete(User $user, Invoice $invoice): Response
     {
-        return $invoice->status === 'draft'
+        return $invoice->status === InvoiceStatus::Draft
             ? Response::allow()
             : Response::deny('Solo le fatture in bozza possono essere eliminate. Per annullare una fattura emessa, emetti una nota di credito.');
     }
 
     public function issue(User $user, Invoice $invoice): Response
     {
-        return $invoice->status === 'draft'
+        return $invoice->status === InvoiceStatus::Draft
             ? Response::allow()
             : Response::deny('Solo le fatture in bozza possono essere emesse.');
+    }
+
+    /**
+     * Cambi di stato e di stato SDI: solo dopo l'emissione. Quali passaggi sono
+     * ammessi lo decide la macchina a stati, controllata in validazione.
+     */
+    public function changeStatus(User $user, Invoice $invoice): Response
+    {
+        return $invoice->status !== InvoiceStatus::Draft
+            ? Response::allow()
+            : Response::deny('Emetti la fattura prima di cambiarne lo stato.');
     }
 }

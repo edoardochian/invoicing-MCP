@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\InvoiceStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreInvoiceRequest;
 use App\Http\Requests\UpdateInvoiceRequest;
 use App\Http\Resources\InvoiceResource;
 use App\Models\Invoice;
+use App\Models\InvoiceDetail;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
@@ -38,7 +40,7 @@ class InvoiceController extends Controller
     {
         $invoice = DB::transaction(function () use ($request): Invoice {
             $invoice = new Invoice($request->safe()->except('details'));
-            $invoice->status = 'draft';
+            $invoice->status = InvoiceStatus::Draft;
             $invoice->save();
 
             $this->replaceDetails($invoice, $request->validated('details'));
@@ -94,44 +96,25 @@ class InvoiceController extends Controller
     /**
      * Sostituisce le righe della fattura e ricalcola i totali.
      *
-     * Il totale di riga e l'IVA li calcola sempre il server: il client non è fidato.
-     * L'IVA si arrotonda per aliquota (come nel riepilogo FatturaPA), non per riga.
-     *
      * @param  list<array{description: string, quantity: numeric-string|int|float, unit_of_measure?: string|null, unit_price: numeric-string|int|float, discount_percentage?: numeric-string|int|float|null, vat_rate: numeric-string|int|float, vat_nature?: string|null}>  $details
      */
     private function replaceDetails(Invoice $invoice, array $details): void
     {
         $invoice->details()->delete();
 
-        $taxableByVatRate = [];
-
         foreach (array_values($details) as $index => $detail) {
-            $discountMultiplier = 1 - ((float) ($detail['discount_percentage'] ?? 0) / 100);
-            $totalPrice = round((float) $detail['quantity'] * (float) $detail['unit_price'] * $discountMultiplier, 2);
-
             $invoice->details()->create([
                 ...$detail,
                 'line_number' => $index + 1,
-                'total_price' => $totalPrice,
+                'total_price' => InvoiceDetail::calculateTotalPrice(
+                    $detail['quantity'],
+                    $detail['unit_price'],
+                    $detail['discount_percentage'] ?? null,
+                ),
             ]);
-
-            $vatRate = (string) (float) $detail['vat_rate'];
-            $taxableByVatRate[$vatRate] = ($taxableByVatRate[$vatRate] ?? 0) + $totalPrice;
         }
 
-        $vatAmount = 0.0;
-
-        foreach ($taxableByVatRate as $vatRate => $taxable) {
-            $vatAmount += round($taxable * (float) $vatRate / 100, 2);
-        }
-
-        $taxableAmount = round(array_sum($taxableByVatRate), 2);
-
-        $invoice->update([
-            'taxable_amount' => $taxableAmount,
-            'vat_amount' => round($vatAmount, 2),
-            'total_amount' => round($taxableAmount + $vatAmount, 2),
-        ]);
+        $invoice->recalculateTotals();
     }
 
     /**
@@ -155,14 +138,7 @@ class InvoiceController extends Controller
             $invoice->issue_date = $issueDate;
             $invoice->fiscal_year = $issueDate->year;
             $invoice->number = (string) ((int) $lastNumber + 1);
-            $invoice->status = 'issued';
-            $invoice->save();
-
-            $invoice->statusHistory()->create([
-                'from_status' => 'draft',
-                'to_status' => 'issued',
-                'changed_by' => $request->user()->id,
-            ]);
+            $invoice->transitionTo(InvoiceStatus::Issued, $request->user());
         });
 
         return new InvoiceResource($invoice->load(['details', 'statusHistory.changedBy']));

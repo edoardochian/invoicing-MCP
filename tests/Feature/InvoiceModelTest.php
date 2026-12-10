@@ -2,9 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Enums\InvoiceStatus;
 use App\Models\Invoice;
 use App\Models\InvoiceDetail;
-use App\Models\InvoiceStatus;
+use App\Models\InvoiceStatusChange;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -53,7 +54,7 @@ class InvoiceModelTest extends TestCase
     {
         $invoice = Invoice::create(['status' => 'paid', 'notes' => 'test']);
 
-        $this->assertSame('draft', $invoice->fresh()->status);
+        $this->assertSame(InvoiceStatus::Draft, $invoice->fresh()->status);
     }
 
     public function test_amounts_and_dates_are_cast(): void
@@ -68,7 +69,7 @@ class InvoiceModelTest extends TestCase
     {
         $invoice = Invoice::factory()
             ->has(InvoiceDetail::factory()->count(2), 'details')
-            ->has(InvoiceStatus::factory(), 'statusHistory')
+            ->has(InvoiceStatusChange::factory(), 'statusHistory')
             ->create();
 
         $invoice->delete();

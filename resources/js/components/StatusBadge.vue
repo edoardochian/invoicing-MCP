@@ -1,12 +1,14 @@
 <script setup>
 import { computed } from 'vue';
-import { STATUSES } from '../utils/invoice';
+import { SDI_STATUSES, STATUSES } from '../utils/invoice';
 
 const props = defineProps({
     status: { type: String, required: true },
+    /** "status" per il ciclo di vita, "sdi_status" per l'esito SDI. */
+    field: { type: String, default: 'status' },
 });
 
-const config = computed(() => STATUSES[props.status] ?? { label: props.status, tone: 'bg-slate-100 text-slate-700 ring-slate-500/20' });
+const config = computed(() => (props.field === 'sdi_status' ? SDI_STATUSES : STATUSES)[props.status] ?? { label: props.status, tone: 'bg-slate-100 text-slate-700 ring-slate-500/20' });
 </script>
 
 <template>

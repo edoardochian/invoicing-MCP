@@ -28,6 +28,20 @@ export async function issueInvoice(id) {
     return (await apiRequest(`/invoices/${id}/issue`, { method: 'POST' })).data;
 }
 
+/**
+ * POST /api/v1/invoices/{id}/status → cambia lo stato del ciclo di vita (pagata, scaduta…).
+ */
+export async function changeInvoiceStatus(id, status, reason = null) {
+    return (await apiRequest(`/invoices/${id}/status`, { method: 'POST', body: { status, reason } })).data;
+}
+
+/**
+ * POST /api/v1/invoices/{id}/sdi-status → registra un esito SDI (per ora simulato a mano).
+ */
+export async function changeInvoiceSdiStatus(id, sdiStatus, reason = null) {
+    return (await apiRequest(`/invoices/${id}/sdi-status`, { method: 'POST', body: { sdi_status: sdiStatus, reason } })).data;
+}
+
 export function deleteInvoice(id) {
     return apiRequest(`/invoices/${id}`, { method: 'DELETE' });
 }

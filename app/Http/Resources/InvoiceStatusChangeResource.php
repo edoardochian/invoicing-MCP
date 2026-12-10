@@ -2,14 +2,14 @@
 
 namespace App\Http\Resources;
 
-use App\Models\InvoiceStatus;
+use App\Models\InvoiceStatusChange;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @mixin InvoiceStatus
+ * @mixin InvoiceStatusChange
  */
-class InvoiceStatusResource extends JsonResource
+class InvoiceStatusChangeResource extends JsonResource
 {
     /**
      * Transform the resource into an array.
@@ -22,6 +22,7 @@ class InvoiceStatusResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'field' => $this->field,
             'from_status' => $this->from_status,
             'to_status' => $this->to_status,
             'reason' => $this->reason,

@@ -57,13 +57,7 @@ class StoreInvoiceRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:2000'],
 
             'details' => ['required', 'array', 'min:1', 'max:1000'],
-            'details.*.description' => ['required', 'string', 'max:1000'],
-            'details.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
-            'details.*.unit_of_measure' => ['nullable', 'string', 'max:10'],
-            'details.*.unit_price' => ['required', 'numeric', 'min:0', 'decimal:0,4'],
-            'details.*.discount_percentage' => ['nullable', 'numeric', 'between:0,100', 'decimal:0,2'],
-            'details.*.vat_rate' => ['required', 'numeric', 'between:0,100', 'decimal:0,2'],
-            'details.*.vat_nature' => ['nullable', 'string', Rule::in(self::VAT_NATURES)],
+            ...StoreInvoiceDetailRequest::lineRules('details.*.'),
         ];
     }
 
@@ -81,15 +75,10 @@ class StoreInvoiceRequest extends FormRequest
                         continue;
                     }
 
-                    $hasZeroRate = (float) ($detail['vat_rate'] ?? 0) === 0.0;
-                    $hasNature = filled($detail['vat_nature'] ?? null);
+                    $error = StoreInvoiceDetailRequest::vatNatureError($detail['vat_rate'] ?? null, $detail['vat_nature'] ?? null);
 
-                    if ($hasZeroRate && ! $hasNature) {
-                        $validator->errors()->add("details.{$index}.vat_nature", 'La natura IVA è obbligatoria quando l\'aliquota è 0.');
-                    }
-
-                    if (! $hasZeroRate && $hasNature) {
-                        $validator->errors()->add("details.{$index}.vat_nature", 'La natura IVA va indicata solo con aliquota 0.');
+                    if ($error !== null) {
+                        $validator->errors()->add("details.{$index}.vat_nature", $error);
                     }
                 }
             },
