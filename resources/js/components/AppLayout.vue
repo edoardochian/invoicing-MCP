@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { logout } from '../api/auth';
 import { auth } from '../stores/auth';
 import AppLogo from './AppLogo.vue';
+import UserMenu from './UserMenu.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -11,15 +12,6 @@ const route = useRoute();
 /** "Fatture" resta evidenziata in tutte le pagine /invoices/... (lista, dettaglio, form). */
 const isInvoicesSection = computed(() => route.path.startsWith('/invoices'));
 const isLoggingOut = ref(false);
-
-const userInitials = computed(() =>
-    (auth.user?.name ?? '')
-        .split(' ')
-        .map((word) => word[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase(),
-);
 
 async function handleLogout() {
     isLoggingOut.value = true;
@@ -59,9 +51,7 @@ async function handleLogout() {
                         <p class="text-sm font-semibold leading-tight">{{ auth.user?.name }}</p>
                         <p class="text-xs text-slate-500">{{ auth.user?.email }}</p>
                     </div>
-                    <span class="grid size-9 place-items-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
-                        {{ userInitials }}
-                    </span>
+                    <UserMenu />
                     <button type="button" class="btn-secondary px-3" :disabled="isLoggingOut" title="Esci" @click="handleLogout">
                         <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />

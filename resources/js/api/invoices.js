@@ -21,6 +21,13 @@ export async function updateInvoice(id, payload) {
     return (await apiRequest(`/invoices/${id}`, { method: 'PUT', body: payload })).data;
 }
 
+/**
+ * POST /api/v1/invoices/{id}/issue → la bozza diventa "emessa" e riceve numero e data.
+ */
+export async function issueInvoice(id) {
+    return (await apiRequest(`/invoices/${id}/issue`, { method: 'POST' })).data;
+}
+
 export function deleteInvoice(id) {
     return apiRequest(`/invoices/${id}`, { method: 'DELETE' });
 }

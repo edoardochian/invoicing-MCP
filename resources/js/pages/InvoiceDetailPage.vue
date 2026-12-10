@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { deleteInvoice, getInvoice } from '../api/invoices';
+import { deleteInvoice, getInvoice, issueInvoice } from '../api/invoices';
 import ErrorAlert from '../components/ErrorAlert.vue';
 import LoadingState from '../components/LoadingState.vue';
 import StatusBadge from '../components/StatusBadge.vue';
@@ -19,6 +19,7 @@ const isLoading = ref(true);
 const errorMessage = ref(null);
 const actionErrorMessage = ref(null);
 const isDeleting = ref(false);
+const isIssuing = ref(false);
 
 const isDraft = computed(() => invoice.value?.status === 'draft');
 const vatRows = computed(() => (invoice.value ? vatSummary(invoice.value.details).rows : []));
@@ -53,6 +54,27 @@ async function handleDelete() {
         isDeleting.value = false;
     }
 }
+
+/**
+ * Emette la bozza: il server assegna numero, anno e data di emissione.
+ * La risposta è la fattura aggiornata, quindi la pagina si aggiorna senza ricaricare.
+ */
+async function handleIssue() {
+    if (!window.confirm(`Emettere ${invoiceTitle(invoice.value)}? Dopo l'emissione non potrà più essere modificata né eliminata.`)) {
+        return;
+    }
+
+    isIssuing.value = true;
+    actionErrorMessage.value = null;
+
+    try {
+        invoice.value = await issueInvoice(invoice.value.id);
+    } catch (error) {
+        actionErrorMessage.value = error.message;
+    } finally {
+        isIssuing.value = false;
+    }
+}
 </script>
 
 <template>
@@ -75,10 +97,13 @@ async function handleDelete() {
             </div>
 
             <div v-if="isDraft" class="flex gap-2">
-                <button type="button" class="btn-danger" :disabled="isDeleting" @click="handleDelete">
+                <button type="button" class="btn-danger" :disabled="isDeleting || isIssuing" @click="handleDelete">
                     {{ isDeleting ? 'Eliminazione…' : 'Elimina' }}
                 </button>
-                <RouterLink :to="{ name: 'invoices.edit', params: { id: invoice.id } }" class="btn-primary">Modifica</RouterLink>
+                <RouterLink :to="{ name: 'invoices.edit', params: { id: invoice.id } }" class="btn-secondary">Modifica</RouterLink>
+                <button type="button" class="btn-primary" :disabled="isDeleting || isIssuing" @click="handleIssue">
+                    {{ isIssuing ? 'Emissione…' : 'Emetti' }}
+                </button>
             </div>
         </div>
 
