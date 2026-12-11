@@ -24,6 +24,8 @@ class InvoiceResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'customer_id' => $this->customer_id,
+            'customer' => new CustomerResource($this->whenLoaded('customer')),
             'document_type' => $this->document_type,
             'fiscal_year' => $this->fiscal_year,
             'number' => $this->number,

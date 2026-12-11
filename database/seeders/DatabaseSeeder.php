@@ -10,12 +10,14 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Dati demo per lo sviluppo. L'ordine conta: lo storico delle fatture punta agli utenti.
+     * Dati demo per lo sviluppo. L'ordine conta: le fatture puntano ai clienti
+     * e il loro storico agli utenti.
      */
     public function run(): void
     {
         $this->call([
             UserSeeder::class,
+            CustomerSeeder::class,
             InvoiceSeeder::class,
         ]);
     }

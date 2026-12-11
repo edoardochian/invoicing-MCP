@@ -81,16 +81,38 @@ docker compose exec app php artisan migrate:fresh      # cancella tutto e ricrea
 ### Schema attuale
 
 ```
-invoices 1 ──── N invoice_details
-    │
-    └──── 1 ──── N invoice_statuses N ──── 1 users (changed_by)
+customers 1 ──── N invoices 1 ──── N invoice_details
+                      │
+                      └──── 1 ──── N invoice_statuses N ──── 1 users (changed_by)
 ```
+
+### `customers`: anagrafica clienti (CessionarioCommittente)
+
+| Colonna | Tipo | Note |
+|---|---|---|
+| `id` | bigint | PK |
+| `company_name` | string(80), null | Denominazione, per le aziende |
+| `first_name` / `last_name` | string(60), null | Nome e Cognome, per le persone fisiche (in alternativa a `company_name`) |
+| `vat_country` | char(2) | IdPaese della partita IVA. Default `IT` |
+| `vat_number` | string(28), null | IdCodice: 11 cifre per l'Italia |
+| `tax_code` | string(16), null | CodiceFiscale. Serve almeno uno tra `vat_number` e `tax_code` |
+| `sdi_code` | string(7), null | CodiceDestinatario (`0000000` per PEC o privati) |
+| `pec` | string(255), null | PECDestinatario |
+| `address` / `street_number` | string(60) / string(8), null | Indirizzo e NumeroCivico |
+| `postal_code` | string(5) | CAP |
+| `city` | string(60) | Comune |
+| `province` | char(2), null | Obbligatoria per i clienti italiani |
+| `country` | char(2) | Nazione. Default `IT` |
+| `created_at` / `updated_at` | timestamp | |
+
+Vincolo: `UNIQUE(vat_country, vat_number)`. Indice su `tax_code` per la ricerca.
 
 ### `invoices`: testata della fattura
 
 | Colonna | Tipo | Note |
 |---|---|---|
 | `id` | bigint | PK |
+| `customer_id` | FK → `customers`, null | `ON DELETE RESTRICT`. Obbligatorio per salvare una bozza ed emetterla; null solo per le fatture create prima dei clienti |
 | `document_type` | string(4) | TipoDocumento SDI: `TD01` fattura, `TD04` nota di credito, `TD05` nota di debito… Default `TD01` |
 | `fiscal_year` | smallint, null | Assegnato all'emissione |
 | `number` | string(20), null | Numero progressivo, assegnato all'emissione |
@@ -154,6 +176,8 @@ Indice: `(invoice_id, created_at)` per leggere velocemente lo storico di una fat
 3. **Stato come `string`, non `ENUM` di MySQL.** Con un ENUM, aggiungere uno stato richiederebbe una migration. L'elenco dei valori validi vivrà in un Enum PHP, insieme alla logica delle transizioni.
 4. **Numero e anno nullable.** In Italia la numerazione progressiva si assegna al momento dell'emissione, non quando si crea la bozza.
 5. **Nessun soft delete sulle fatture.** Una fattura emessa non si cancella: si annulla con una nota di credito (`TD04`).
+6. **Clienti sì, fornitori no (per ora).** Nelle fatture attive il fornitore (CedentePrestatore) è l'azienda che emette: i suoi dati staranno nel tenant, non in una tabella `suppliers`. Quella servirà solo per le fatture passive ricevute dallo SDI.
+7. **Un cliente con fatture non si elimina.** Lo nega la `CustomerPolicy` e, come rete di sicurezza, la foreign key con `restrictOnDelete`.
 
 ## Diario dei lavori
 
@@ -196,12 +220,23 @@ Indice: `(invoice_id, created_at)` per leggere velocemente lo storico di una fat
 - Struttura in `resources/js/`: `api/` (chiamate HTTP), `stores/` (stato di autenticazione), `pages/`, `components/`, `utils/`.
 - Backend: `redirectGuestsTo('/login')` corregge il 500 sulle chiamate API non autenticate senza header JSON. Test in `tests/Feature/SpaTest.php`.
 
+### Step 6: clienti
+
+- Tabella `customers` modellata sul CessionarioCommittente FatturaPA e FK `customer_id` su `invoices`.
+- API `/api/v1/customers` (CRUD, ricerca con `?search=` su nome, partita IVA e codice fiscale, `invoices_count`). Le fatture si filtrano anche per `?customer_id=`.
+- `StoreCustomerRequest`: denominazione oppure nome + cognome, almeno uno tra partita IVA e codice fiscale, formati italiani (P.IVA 11 cifre, CAP, provincia), codici normalizzati in maiuscolo.
+- Il cliente è obbligatorio per creare o modificare una bozza, e la `InvoicePolicy` impedisce di emettere una fattura senza cliente.
+- Frontend: pagine Clienti (elenco con ricerca, creazione, modifica, eliminazione) e scelta del cliente nel form fattura.
+- `CustomerSeeder` con aziende, clienti via PEC e privati. Test in `tests/Feature/CustomerApiTest.php`.
+
 ## Prossimi passi
 
-- [ ] Tabella `customers` (P.IVA, codice fiscale, Codice Destinatario / PEC, indirizzo) e FK su `invoices`
+- [x] Tabella `customers` (P.IVA, codice fiscale, Codice Destinatario / PEC, indirizzo) e FK su `invoices`
 - [x] Model Eloquent con relazioni (`$invoice->details`, `$invoice->statusHistory`)
-- [ ] Enum PHP `InvoiceStatus` con le transizioni ammesse
+- [x] Enum PHP `InvoiceStatus` con le transizioni ammesse
 - [x] Factory e test
-- [ ] Seeder
+- [x] Seeder
 - [ ] Configurazione multi-tenancy (`stancl/tenancy`): valutare lo spostamento delle migration in `database/migrations/tenant/`
-- [ ] Stati di notifica SDI (`RC`, `NS`, `MC`, `NE`, `DT`…)
+- [x] Stati di notifica SDI (`RC`, `NS`, `MC`, `NE`, `DT`…)
+- [ ] Dati del cliente "fotografati" sulla fattura all'emissione: oggi modificare un cliente cambia anche le fatture già emesse
+- [ ] Generazione dell'XML FatturaPA

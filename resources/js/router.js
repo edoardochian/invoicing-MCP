@@ -13,6 +13,9 @@ const routes = [
     { path: '/invoices/new', name: 'invoices.create', component: () => import('./pages/InvoiceFormPage.vue') },
     { path: '/invoices/:id', name: 'invoices.show', component: () => import('./pages/InvoiceDetailPage.vue'), props: true },
     { path: '/invoices/:id/edit', name: 'invoices.edit', component: () => import('./pages/InvoiceFormPage.vue'), props: true },
+    { path: '/customers', name: 'customers.index', component: () => import('./pages/CustomerListPage.vue') },
+    { path: '/customers/new', name: 'customers.create', component: () => import('./pages/CustomerFormPage.vue') },
+    { path: '/customers/:id', name: 'customers.edit', component: () => import('./pages/CustomerFormPage.vue'), props: true },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./pages/NotFoundPage.vue') },
 ];
 

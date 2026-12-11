@@ -157,6 +157,25 @@ async function handleIssue() {
                     </div>
                 </section>
 
+                <section class="card p-6">
+                    <h2 class="text-base font-semibold">Cliente</h2>
+                    <div v-if="invoice.customer" class="mt-3 text-sm">
+                        <RouterLink :to="{ name: 'customers.edit', params: { id: invoice.customer.id } }" class="font-semibold hover:underline">
+                            {{ invoice.customer.display_name }}
+                        </RouterLink>
+                        <p class="text-gray-600 dark:text-gray-400">
+                            {{ invoice.customer.address }} {{ invoice.customer.street_number }}, {{ invoice.customer.postal_code }} {{ invoice.customer.city }}
+                            <template v-if="invoice.customer.province">({{ invoice.customer.province }})</template>
+                        </p>
+                        <p class="text-gray-600 dark:text-gray-400">
+                            <template v-if="invoice.customer.vat_number">P.IVA {{ invoice.customer.vat_country }}{{ invoice.customer.vat_number }}</template>
+                            <template v-if="invoice.customer.vat_number && invoice.customer.tax_code"> · </template>
+                            <template v-if="invoice.customer.tax_code">CF {{ invoice.customer.tax_code }}</template>
+                        </p>
+                    </div>
+                    <p v-else class="mt-3 text-sm text-gray-500 dark:text-gray-400">Nessun cliente: modifica la bozza e indicane uno prima di emetterla.</p>
+                </section>
+
                 <section class="card overflow-hidden">
                     <h2 class="px-6 pt-5 pb-3 text-base font-semibold">Righe</h2>
                     <div class="overflow-x-auto">

@@ -18,13 +18,16 @@ use Illuminate\Support\Facades\Gate;
 class InvoiceController extends Controller
 {
     /**
-     * Elenco paginato, dalla più recente. Senza righe: la lista deve restare leggera.
+     * Elenco paginato, dalla più recente, filtrabile per stato e cliente.
+     * Con il cliente ma senza righe: la lista deve restare leggera.
      */
     public function index(Request $request): AnonymousResourceCollection
     {
         Gate::authorize('viewAny', Invoice::class);
 
         $invoices = Invoice::query()
+            ->with('customer')
+            ->when($request->filled('customer_id'), fn ($query) => $query->where('customer_id', $request->integer('customer_id')))
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
@@ -54,7 +57,7 @@ class InvoiceController extends Controller
             return $invoice;
         });
 
-        return new InvoiceResource($invoice->load(['details', 'statusHistory.changedBy']));
+        return new InvoiceResource($invoice->load(['customer', 'details', 'statusHistory.changedBy']));
     }
 
     /**
@@ -64,7 +67,7 @@ class InvoiceController extends Controller
     {
         Gate::authorize('view', $invoice);
 
-        return new InvoiceResource($invoice->load(['details', 'statusHistory.changedBy']));
+        return new InvoiceResource($invoice->load(['customer', 'details', 'statusHistory.changedBy']));
     }
 
     /**
@@ -78,7 +81,7 @@ class InvoiceController extends Controller
             $this->replaceDetails($invoice, $request->validated('details'));
         });
 
-        return new InvoiceResource($invoice->load(['details', 'statusHistory.changedBy']));
+        return new InvoiceResource($invoice->load(['customer', 'details', 'statusHistory.changedBy']));
     }
 
     /**
@@ -141,6 +144,6 @@ class InvoiceController extends Controller
             $invoice->transitionTo(InvoiceStatus::Issued, $request->user());
         });
 
-        return new InvoiceResource($invoice->load(['details', 'statusHistory.changedBy']));
+        return new InvoiceResource($invoice->load(['customer', 'details', 'statusHistory.changedBy']));
     }
 }

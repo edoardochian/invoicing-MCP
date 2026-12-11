@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { listCustomers } from '../api/customers';
 import { createInvoice, getInvoice, updateInvoice } from '../api/invoices';
 import ErrorAlert from '../components/ErrorAlert.vue';
 import LoadingState from '../components/LoadingState.vue';
@@ -22,12 +23,15 @@ function emptyLine() {
 }
 
 const form = reactive({
+    customer_id: '',
     document_type: 'TD01',
     due_date: '',
     notes: '',
     details: [emptyLine()],
 });
 
+/** Clienti tra cui scegliere: per ora i primi 100 in ordine alfabetico. */
+const customers = ref([]);
 const loadedInvoice = ref(null);
 const isLoading = ref(isEditing.value);
 const loadErrorMessage = ref(null);
@@ -53,6 +57,12 @@ function fieldError(field) {
 }
 
 onMounted(async () => {
+    listCustomers({ perPage: 100 })
+        .then((response) => {
+            customers.value = response.data;
+        })
+        .catch(() => {});
+
     if (!isEditing.value) {
         return;
     }
@@ -61,6 +71,7 @@ onMounted(async () => {
         const invoice = await getInvoice(props.id);
         loadedInvoice.value = invoice;
 
+        form.customer_id = invoice.customer_id ?? '';
         form.document_type = invoice.document_type;
         form.due_date = invoice.due_date ?? '';
         form.notes = invoice.notes ?? '';
@@ -101,6 +112,7 @@ function handleVatRateChange(line) {
  */
 function buildPayload() {
     return {
+        customer_id: form.customer_id || null,
         document_type: form.document_type,
         due_date: form.due_date || null,
         notes: form.notes || null,
@@ -165,6 +177,20 @@ const cancelRoute = computed(() => (isEditing.value ? { name: 'invoices.show', p
                 <section class="card p-6">
                     <h2 class="text-base font-semibold">Dati generali</h2>
                     <div class="mt-5 grid gap-5 sm:grid-cols-2">
+                        <div class="sm:col-span-2">
+                            <div class="flex items-baseline justify-between">
+                                <label for="customer_id" class="label">Cliente</label>
+                                <RouterLink :to="{ name: 'customers.create' }" class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline">+ Nuovo cliente</RouterLink>
+                            </div>
+                            <select id="customer_id" v-model="form.customer_id" required class="input" :class="{ 'input-error': fieldError('customer_id') }">
+                                <option value="" disabled>Seleziona il cliente…</option>
+                                <option v-for="customer in customers" :key="customer.id" :value="customer.id">
+                                    {{ customer.display_name }} – {{ customer.vat_number ? customer.vat_country + customer.vat_number : customer.tax_code }}
+                                </option>
+                            </select>
+                            <p v-if="fieldError('customer_id')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('customer_id') }}</p>
+                        </div>
+
                         <div>
                             <label for="document_type" class="label">Tipo documento</label>
                             <select id="document_type" v-model="form.document_type" class="input" :class="{ 'input-error': fieldError('document_type') }">

@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\InvoiceStatus;
 use App\Enums\SdiStatus;
+use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\InvoiceDetail;
 use App\Models\User;
@@ -102,6 +103,7 @@ class InvoiceSeeder extends Seeder
     {
         $this->realNow = Carbon::now();
         $users = User::all();
+        $customers = Customer::all();
 
         /** @var array<int, int> $lastNumberByYear */
         $lastNumberByYear = [];
@@ -113,7 +115,7 @@ class InvoiceSeeder extends Seeder
 
         try {
             foreach ($creationDates as $createdAt) {
-                $this->seedInvoice($createdAt, $users, $lastNumberByYear);
+                $this->seedInvoice($createdAt, $users, $customers, $lastNumberByYear);
             }
         } finally {
             Carbon::setTestNow();
@@ -122,15 +124,17 @@ class InvoiceSeeder extends Seeder
 
     /**
      * @param  Collection<int, User>  $users
+     * @param  Collection<int, Customer>  $customers
      * @param  array<int, int>  $lastNumberByYear
      */
-    private function seedInvoice(Carbon $createdAt, Collection $users, array &$lastNumberByYear): void
+    private function seedInvoice(Carbon $createdAt, Collection $users, Collection $customers, array &$lastNumberByYear): void
     {
         Carbon::setTestNow($createdAt);
 
         $isCreditNote = fake()->boolean(10);
 
         $invoice = new Invoice([
+            'customer_id' => $customers->random()->id,
             'document_type' => $isCreditNote ? 'TD04' : 'TD01',
             'notes' => fake()->boolean(25) ? 'Pagamento tramite bonifico bancario a 30 giorni.' : null,
         ]);

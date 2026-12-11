@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\InvoiceStatus;
+use App\Models\Customer;
 use App\Models\Invoice;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -22,6 +23,7 @@ class InvoiceFactory extends Factory
         $vatAmount = round($taxableAmount * 0.22, 2);
 
         return [
+            'customer_id' => Customer::factory(),
             'document_type' => 'TD01',
             'fiscal_year' => null,
             'number' => null,

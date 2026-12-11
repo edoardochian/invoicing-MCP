@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\DB;
  * anche una riga di storico in `invoice_statuses`.
  *
  * @property int $id
+ * @property int|null $customer_id
  * @property string $document_type
  * @property int|null $fiscal_year
  * @property string|null $number
@@ -38,10 +40,12 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Customer|null $customer
  * @property-read Collection<int, InvoiceDetail> $details
  * @property-read Collection<int, InvoiceStatusChange> $statusHistory
  */
 #[Fillable([
+    'customer_id',
     'document_type',
     'fiscal_year',
     'number',
@@ -89,6 +93,16 @@ class Invoice extends Model
             'status' => InvoiceStatus::class,
             'sdi_status' => SdiStatus::class,
         ];
+    }
+
+    /**
+     * Cliente intestatario. Null solo per le fatture create prima dell'anagrafica clienti.
+     *
+     * @return BelongsTo<Customer, $this>
+     */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 
     /**
