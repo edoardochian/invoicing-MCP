@@ -17,7 +17,10 @@ Gestionale di fatturazione elettronica italiana (FatturaPA / SDI) costruito con 
 11. [Procedure complete](#procedure-complete)
 12. [Problemi frequenti](#problemi-frequenti)
 13. [Multi-tenancy: come funziona](#multi-tenancy-come-funziona)
-14. [Database](#database), [Scelte architetturali](#scelte-architetturali), [Diario dei lavori](#diario-dei-lavori), [Prossimi passi](#prossimi-passi)
+14. [Ruoli e permessi](#ruoli-e-permessi)
+15. [Server MCP](#server-mcp)
+16. [Sicurezza](#sicurezza)
+17. [Database](#database), [Scelte architetturali](#scelte-architetturali), [Diario dei lavori](#diario-dei-lavori), [Prossimi passi](#prossimi-passi)
 
 ## Stack
 
@@ -30,11 +33,12 @@ Gestionale di fatturazione elettronica italiana (FatturaPA / SDI) costruito con 
 | Web server | Nginx |
 | Frontend | Vue 3, Vue Router, Tailwind v4, Vite |
 | Multi-tenancy | `stancl/tenancy` 3.x, un database per ogni tenant, tenant riconosciuto dal dominio |
+| Server MCP | `laravel/mcp` 1.x, un server per tenant su `/mcp` |
 | Dev tooling | Laravel Boost (MCP), Pint, PHPUnit, Xdebug |
 
-Tutto gira in Docker: PHP, Composer e Node **non** servono sul Mac. Ogni comando di questa guida si lancia dalla cartella del progetto.
+Tutto gira in Docker: PHP, Composer e Node **non** servono sul computer. Ogni comando di questa guida si lancia dalla cartella del progetto.
 
-| Servizio | Cosa fa | Porta sul Mac |
+| Servizio | Cosa fa | Porta sul computer |
 |---|---|---|
 | `app` | PHP-FPM, Composer, Node/Vite | 5173 (Vite) |
 | `nginx` | web server | 80 |
@@ -61,9 +65,15 @@ Apri **http://demo.localhost** e accedi con `test@example.com` / `password`.
 | http://localhost | dominio centrale: solo una pagina informativa |
 | http://qualsiasialtro.localhost | 404 (nessun tenant con quel dominio) |
 
-> I sottodomini di `localhost` puntano già al Mac in Chrome, Firefox e `curl`. Se un browser (es. Safari) non li risolve, aggiungi `127.0.0.1 demo.localhost` a `/etc/hosts`.
+> I sottodomini di `localhost` puntano già al computer in Chrome, Firefox e `curl`. Se un browser (es. Safari) non li risolve, aggiungi `127.0.0.1 demo.localhost` a `/etc/hosts`.
 
-> Altri utenti demo: `giulia.rossi@example.com`, `marco.bianchi@example.com`, `sara.esposito@example.com`, `luca.ferrari@example.com`, tutti con password `password`.
+Utenti demo, tutti con password `password` (vedi [Ruoli e permessi](#ruoli-e-permessi)):
+
+| Email | Ruolo |
+|---|---|
+| `test@example.com`, `giulia.rossi@example.com` | Amministratore |
+| `marco.bianchi@example.com`, `sara.esposito@example.com` | Operatore |
+| `luca.ferrari@example.com` | Sola lettura |
 
 ### Configurazione `.env`
 
@@ -212,6 +222,7 @@ docker compose up -d                      # riavvia con Xdebug acceso (debug)
 ### Laravel Boost (MCP)
 
 I tool MCP di Laravel Boost (`.mcp.json`) girano nel container: i container devono essere avviati.
+Sono strumenti per l'agente che **sviluppa** il progetto; il server MCP **dell'applicazione**, usato dagli agenti che lavorano sulle fatture, è un'altra cosa (vedi [Server MCP](#server-mcp)).
 
 ## Tenant
 
@@ -223,10 +234,13 @@ Un tenant è un'azienda: ha una riga nella tabella `tenants` del database centra
 # Crea un tenant: database, migration e dominio. --seed aggiunge i dati demo.
 docker compose exec app php artisan tenants:create acme acme.localhost --name="Acme Srl" --seed
 
+# Tenant vuoto con il suo primo amministratore: la password è generata e mostrata una volta sola
+docker compose exec app php artisan tenants:create acme acme.localhost --name="Acme Srl" --admin-email=mario@acme.it --admin-name="Mario Rossi"
+
 docker compose exec app php artisan tenants:list        # elenco tenant e domini
 ```
 
-L'`id` deve essere minuscolo, con lettere, cifre e trattini (`acme`, `rossi-srl`); il database si chiamerà `tenantacme`. Il nuovo tenant risponde su http://acme.localhost con gli utenti demo (se creato con `--seed`).
+L'`id` deve essere minuscolo, con lettere, cifre e trattini (`acme`, `rossi-srl`); il database si chiamerà `tenantacme`. Il nuovo tenant risponde su http://acme.localhost. Senza `--seed` né `--admin-email` non ha utenti, quindi nessuno può entrare.
 
 ```sh
 # Aggiungere un secondo dominio a un tenant
@@ -305,7 +319,7 @@ docker compose exec app php artisan tenants:migrate-fresh --tenants=demo        
 |---|---|---|
 | `DatabaseSeeder` | database centrale | crea il tenant `demo` (`demo.localhost`) e lo riempie con `TenantDatabaseSeeder` |
 | `TenantDatabaseSeeder` | dentro un tenant | chiama `UserSeeder`, `CustomerSeeder`, `InvoiceSeeder` |
-| `UserSeeder` | dentro un tenant | 5 utenti demo, password `password` |
+| `UserSeeder` | dentro un tenant | 5 utenti demo (2 amministratori, 2 operatori, 1 in sola lettura), password `password` |
 | `CustomerSeeder` | dentro un tenant | 10 clienti: aziende, clienti via PEC, privati |
 | `InvoiceSeeder` | dentro un tenant | 30 fatture degli ultimi 14 mesi, con righe e storico stati coerenti |
 
@@ -441,6 +455,84 @@ Accorgimenti di configurazione:
 - **`asset_helper_tenancy` disattivato**: altrimenti `asset()`, e quindi `@vite`, punterebbe ai file privati del tenant invece che a `public/build`.
 - **La SPA usa una closure, non `Route::view()`**: il controller di `Route::view()` aprirebbe la sessione prima che il tenant sia attivo, cioè sul database centrale.
 
+## Ruoli e permessi
+
+Ogni utente ha un ruolo dentro la sua azienda (colonna `users.role`). La griglia è fissa nel codice, in `App\Enums\Role::permissions()`; i permessi sono in `App\Enums\Permission`.
+
+| Permesso | Amministratore | Operatore | Sola lettura |
+|---|:-:|:-:|:-:|
+| Vedere clienti e fatture | ✓ | ✓ | ✓ |
+| Creare, modificare, eliminare clienti | ✓ | ✓ | |
+| Creare, modificare, eliminare fatture in bozza | ✓ | ✓ | |
+| Emettere fatture | ✓ | ✓ | |
+| Cambiare lo stato delle fatture | ✓ | ✓ | |
+| Registrare gli esiti SDI | ✓ | | |
+| Vedere e gestire utenti, assegnare ruoli | ✓ | | |
+
+- Il proprio account (vedere, modificare, eliminare) è accessibile a tutti i ruoli.
+- Le policy controllano prima il ruolo (trait `App\Policies\Concerns\ChecksPermissions`), poi le regole di dominio. Senza permesso: 403 "Il tuo ruolo (…) non consente questa operazione."
+- `role` non è fillable: lo assegna solo chi ha `users.manage` (`POST /api/v1/users`, `PATCH /api/v1/users/{id}` con `role`). Senza `role` un nuovo utente è operatore.
+- L'ultimo amministratore non può essere declassato né eliminato.
+- `GET /api/v1/me` restituisce `role`, `role_label` e `permissions`: la SPA li usa con `auth.can('invoices.manage')` per nascondere pulsanti e pagine. Il controllo vero resta nel backend.
+- Per ora i ruoli si assegnano solo via API: nella SPA non c'è ancora una pagina utenti.
+
+## Server MCP
+
+Il gestionale espone un server [MCP](https://modelcontextprotocol.io) per gli agenti AI (`App\Mcp\Servers\InvoicingServer`, `laravel/mcp`).
+
+- **Indirizzo**: `POST http://<dominio-del-tenant>/mcp`, es. http://demo.localhost/mcp. Ogni azienda ha il suo server e vede solo i suoi dati.
+- **Autenticazione**: lo stesso token Bearer dell'API (`POST /api/v1/login`). Senza token: 401.
+- **Permessi**: l'agente ha esattamente i permessi del ruolo dell'utente. I tool non consentiti non compaiono in `tools/list`.
+
+| Tool | Cosa fa | Permesso |
+|---|---|---|
+| `list-invoices` | elenco fatture, filtri per stato e cliente | `invoices.view` |
+| `get-invoice` | dettaglio con righe, storico e stati raggiungibili | `invoices.view` |
+| `create-invoice-draft` | crea una bozza (totali calcolati dal server) | `invoices.manage` |
+| `issue-invoice` | emette una bozza: numero progressivo e data | `invoices.issue` |
+| `change-invoice-status` | pagata, scaduta, contestata… | `invoices.change-status` |
+| `record-sdi-outcome` | registra a mano un esito SDI (simulazione) | `invoices.change-sdi-status` |
+| `list-customers` | ricerca clienti | `customers.view` |
+| `create-customer` | crea un cliente | `customers.manage` |
+
+I tool fanno girare le **stesse Form Request dell'API** (validazione, normalizzazione, messaggi) tramite il trait `App\Mcp\Tools\Concerns\UsesAppRules`, e la logica condivisa sta nel model (`Invoice::createDraft()`, `Invoice::issue()`): REST e MCP non possono divergere.
+
+Prova veloce con `curl`:
+
+```sh
+TOKEN=$(curl -s -X POST http://demo.localhost/api/v1/login -H 'Accept: application/json' -H 'Content-Type: application/json' \
+  -d '{"email":"marco.bianchi@example.com","password":"password","device_name":"mcp"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+
+curl -s -X POST http://demo.localhost/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -H "Authorization: Bearer $TOKEN" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+Collegarlo a Claude Code (provato): crea un token dedicato e registra il server solo per te (`--scope local`, finisce in `~/.claude.json`, non nel repository).
+
+```sh
+TOKEN=$(docker compose exec app php artisan tinker --execute 'echo App\Models\Tenant::find("demo")->run(fn () => App\Models\User::where("email","marco.bianchi@example.com")->sole()->createToken("claude-code-mcp")->plainTextToken);' | tail -1)
+claude mcp add --scope local --transport http fatturazione http://demo.localhost/mcp --header "Authorization: Bearer $TOKEN"
+claude mcp get fatturazione          # Status: ✔ Connected
+claude mcp remove fatturazione -s local
+```
+
+L'agente ha i permessi dell'utente del token (qui un operatore). Un token creato così **non scade**: revocalo da `DELETE /api/v1/tokens/{id}` o eliminandolo dal database quando non serve più.
+
+## Sicurezza
+
+| Difesa | Dove |
+|---|---|
+| Debug sempre spento con `APP_ENV=production`, qualunque valore abbia `APP_DEBUG` | `config/app.php` |
+| Content-Security-Policy con nonce: il browser esegue solo gli script del nostro dominio marcati con il nonce della richiesta. Gli script inline vanno scritti con `nonce="{{ Vite::cspNonce() }}"` | `App\Http\Middleware\SecurityHeaders` |
+| `Referrer-Policy`, `Permissions-Policy`; `Strict-Transport-Security` solo su HTTPS | `App\Http\Middleware\SecurityHeaders` |
+| `X-Frame-Options`, `X-Content-Type-Options` | `docker/nginx/default.conf` |
+| Login: 5 tentativi/minuto per email + IP e 20/minuto per IP | `AppServiceProvider` (limiter `login`) |
+| API e MCP: 120 richieste/minuto per utente, 30 per IP se anonimo | `AppServiceProvider` (limiter `api`) |
+| Login a tempo costante: la password si verifica anche se l'email non esiste | `AuthController::login()` |
+| Isolamento tra aziende: un database per tenant, token validi solo nel proprio tenant | [Multi-tenancy](#multi-tenancy-come-funziona) |
+
+I limiti di frequenza hanno l'id del tenant nella chiave, perché utenti di aziende diverse possono avere lo stesso id. Test in `tests/Feature/SecurityTest.php`.
+
 ## Database
 
 ### Schema attuale
@@ -534,7 +626,7 @@ Indice: `(invoice_id, created_at)` per leggere velocemente lo storico di una fat
 
 ### Stati
 
-Una fattura ha due stati indipendenti, ciascuno con la sua macchina a stati in un Enum PHP:
+Una fattura ha due stati indipendenti, ciascuno con la sua computerchina a stati in un Enum PHP:
 
 | Asse | Enum | Valori |
 |---|---|---|
@@ -552,6 +644,9 @@ Le transizioni ammesse sono definite negli Enum; `Invoice::transitionTo()` e `tr
 5. **Nessun soft delete sulle fatture.** Una fattura emessa non si cancella: si annulla con una nota di credito (`TD04`).
 6. **Clienti sì, fornitori no (per ora).** Nelle fatture attive il fornitore (CedentePrestatore) è l'azienda che emette: i suoi dati staranno nel tenant, non in una tabella `suppliers`. Quella servirà solo per le fatture passive ricevute dallo SDI.
 7. **Un cliente con fatture non si elimina.** Lo nega la `CustomerPolicy` e, come rete di sicurezza, la foreign key con `restrictOnDelete`.
+8. **Ruoli fissi nel codice, non configurabili da interfaccia.** Cambiare un permesso richiede un deploy, ma è sempre chiaro (e testato) chi può fare cosa, senza tabelle di permessi né dipendenze in più.
+9. **MCP come seconda "porta" sulle stesse regole.** I tool MCP non hanno validazione né logica proprie: usano le Form Request e i metodi del model dell'API REST, e le stesse policy.
+10. **CSP identica in sviluppo e in produzione.** Anche il logger di Laravel Boost usa il nonce di Vite, quindi non serve una policy più larga in locale: se qualcosa si rompe per la CSP, si vede subito.
 
 ## Diario dei lavori
 
@@ -611,6 +706,24 @@ Le transizioni ammesse sono definite negli Enum; `Invoice::transitionTo()` e `tr
 - Comando `tenants:create`, seeder centrale che crea il tenant `demo` (`demo.localhost`) e `TenantDatabaseSeeder` con i dati demo.
 - Test: ogni test gira in un tenant con un database proprio; `tests/Feature/TenancyTest.php` verifica dominio centrale, domini sconosciuti, separazione dei dati e dei token tra tenant.
 
+### Step 8: ruoli e permessi
+
+- Enum `Role` (amministratore, operatore, sola lettura) e `Permission`, colonna `users.role` (gli utenti già esistenti diventano amministratori).
+- Policy riscritte: prima il permesso del ruolo, poi le regole di dominio. L'ultimo amministratore è protetto.
+- `/me` espone ruolo e permessi; la SPA nasconde le azioni non consentite e mostra la scheda cliente in sola lettura.
+- Test in `tests/Feature/RolePermissionTest.php` (griglia ruolo × azione via HTTP), verifica anche nel browser.
+
+### Step 9: sicurezza
+
+- Debug forzato a spento in produzione, Content-Security-Policy con nonce e altri header (`SecurityHeaders`), rate limit per IP sul login e su tutta l'API, login a tempo costante.
+- Test in `tests/Feature/SecurityTest.php`.
+
+### Step 10: primo amministratore e server MCP
+
+- `tenants:create --admin-email` crea il primo amministratore di un'azienda nuova.
+- Server MCP con `laravel/mcp`: 8 tool su fatture e clienti, visibili in base al ruolo. Creazione ed emissione delle fatture spostate nel model `Invoice` per condividerle tra REST e MCP.
+- Test in `tests/Feature/McpServerTest.php`, verifica via HTTP sul tenant `demo`.
+
 ## Prossimi passi
 
 - [x] Tabella `customers` (P.IVA, codice fiscale, Codice Destinatario / PEC, indirizzo) e FK su `invoices`
@@ -624,3 +737,8 @@ Le transizioni ammesse sono definite negli Enum; `Invoice::transitionTo()` e `tr
 - [x] Stati di notifica SDI (`RC`, `NS`, `MC`, `NE`, `DT`…)
 - [ ] Dati del cliente "fotografati" sulla fattura all'emissione: oggi modificare un cliente cambia anche le fatture già emesse
 - [ ] Generazione dell'XML FatturaPA
+- [ ] Invio reale allo SDI (tramite intermediario o canale ufficiale): oggi gli esiti si registrano a mano
+- [x] Ruoli e permessi (amministratore, operatore, sola lettura)
+- [ ] Pagina utenti nella SPA (oggi i ruoli si assegnano via API)
+- [x] Server MCP per gli agenti AI
+- [x] Server MCP provato con un client vero (Claude Code)

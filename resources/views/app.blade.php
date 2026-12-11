@@ -9,8 +9,9 @@
         {{--
             Applica il tema prima che la pagina venga disegnata, per evitare il "lampo" bianco.
             Deve restare allineato con resources/js/stores/theme.js.
+            Il nonce serve alla Content-Security-Policy (vedi App\Http\Middleware\SecurityHeaders).
         --}}
-        <script>
+        <script nonce="{{ Vite::cspNonce() }}">
             (() => {
                 const preference = localStorage.getItem('invoicing.theme');
                 const isDark = preference === 'dark' || (preference !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
