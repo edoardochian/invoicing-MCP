@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\InvoiceStatus;
 use App\Models\Invoice;
 use App\Models\User;
+use Database\Seeders\TenantDatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -16,7 +17,7 @@ class DatabaseSeederTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed();
+        $this->seed(TenantDatabaseSeeder::class);
     }
 
     public function test_it_creates_the_demo_users(): void
