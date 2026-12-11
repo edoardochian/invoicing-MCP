@@ -21,7 +21,7 @@ class UserApiTest extends TestCase
 
     public function test_index_lists_users_alphabetically_without_secrets(): void
     {
-        Sanctum::actingAs(User::factory()->create(['name' => 'Marco']));
+        Sanctum::actingAs(User::factory()->admin()->create(['name' => 'Marco']));
         User::factory()->create(['name' => 'Anna']);
 
         $this->getJson(route('v1.users.index'))
@@ -35,7 +35,7 @@ class UserApiTest extends TestCase
 
     public function test_show_returns_a_user(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->admin()->create());
         $colleague = User::factory()->create();
 
         $this->getJson(route('v1.users.show', $colleague))
@@ -45,7 +45,7 @@ class UserApiTest extends TestCase
 
     public function test_store_creates_a_user_with_a_hashed_password(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->admin()->create());
 
         $response = $this->postJson(route('v1.users.store'), [
             'name' => 'Giulia Rossi',
@@ -67,7 +67,7 @@ class UserApiTest extends TestCase
 
     public function test_store_validates_the_user(): void
     {
-        Sanctum::actingAs(User::factory()->create(['email' => 'preso@example.com']));
+        Sanctum::actingAs(User::factory()->admin()->create(['email' => 'preso@example.com']));
 
         $this->postJson(route('v1.users.store'), [
             'name' => '',
@@ -130,7 +130,7 @@ class UserApiTest extends TestCase
 
         $this->patchJson(route('v1.users.update', $colleague), ['name' => 'Hackerato'])
             ->assertForbidden()
-            ->assertJsonPath('message', 'Puoi modificare solo il tuo account.');
+            ->assertJsonPath('message', 'Il tuo ruolo (Operatore) non consente questa operazione.');
 
         $this->assertSame('Originale', $colleague->fresh()->name);
     }
@@ -159,7 +159,7 @@ class UserApiTest extends TestCase
 
         $this->deleteJson(route('v1.users.destroy', $colleague))
             ->assertForbidden()
-            ->assertJsonPath('message', 'Puoi eliminare solo il tuo account.');
+            ->assertJsonPath('message', 'Il tuo ruolo (Operatore) non consente questa operazione.');
 
         $this->assertModelExists($colleague);
     }

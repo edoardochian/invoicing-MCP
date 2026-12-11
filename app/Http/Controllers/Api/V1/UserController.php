@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
@@ -32,10 +33,13 @@ class UserController extends Controller
 
     /**
      * La password arriva in chiaro e viene salvata come hash dal cast "hashed" del model.
+     * Il ruolo non è fillable: si assegna qui, dopo che la request ha autorizzato e validato.
      */
     public function store(StoreUserRequest $request): UserResource
     {
-        $user = User::create($request->safe()->only(['name', 'email', 'password']));
+        $user = new User($request->safe()->only(['name', 'email', 'password']));
+        $user->role = $request->enum('role', Role::class) ?? Role::Operator;
+        $user->save();
 
         return new UserResource($user);
     }
@@ -53,6 +57,10 @@ class UserController extends Controller
     public function update(UpdateUserRequest $request, User $user): UserResource
     {
         $user->fill($request->safe()->only(['name', 'email', 'password']));
+
+        if ($request->has('role')) {
+            $user->role = $request->enum('role', Role::class);
+        }
 
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;

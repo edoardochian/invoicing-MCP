@@ -24,6 +24,16 @@ export const auth = reactive({
         localStorage.setItem(TOKEN_STORAGE_KEY, token);
     },
 
+    /**
+     * Il ruolo dell'utente consente questa azione? Es. auth.can('invoices.manage').
+     *
+     * Serve solo a nascondere pulsanti e pagine: il controllo vero lo fa il backend,
+     * che risponde 403 se il ruolo non basta. I permessi sono in app/Enums/Permission.php.
+     */
+    can(permission) {
+        return this.user?.permissions?.includes(permission) ?? false;
+    },
+
     clear() {
         this.token = null;
         this.user = null;

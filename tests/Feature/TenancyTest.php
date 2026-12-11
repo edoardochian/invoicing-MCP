@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -83,6 +84,51 @@ class TenancyTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.company_name', 'Cliente di Acme');
+    }
+
+    /**
+     * Ogni tenant ha il suo database, quindi gli id ripartono da 1: lo stesso id
+     * deve portare al record del tenant della richiesta, non a quello di un altro.
+     */
+    public function test_same_id_resolves_to_each_tenants_own_record(): void
+    {
+        $acme = $this->makeTenant('acme.localhost');
+        $globex = $this->makeTenant('globex.localhost');
+
+        $acmeCustomer = $acme->run(fn () => Customer::factory()->create(['company_name' => 'Cliente di Acme']));
+        $globexCustomer = $globex->run(fn () => Customer::factory()->create(['company_name' => 'Cliente di Globex']));
+
+        $this->assertSame($acmeCustomer->id, $globexCustomer->id);
+
+        Sanctum::actingAs($globex->run(fn () => User::factory()->create()));
+
+        $this->getJson("http://globex.localhost/api/v1/customers/{$globexCustomer->id}")
+            ->assertOk()
+            ->assertJsonPath('data.company_name', 'Cliente di Globex');
+    }
+
+    public function test_writes_land_only_in_the_current_tenants_database(): void
+    {
+        $acme = $this->makeTenant('acme.localhost');
+        $globex = $this->makeTenant('globex.localhost');
+
+        Sanctum::actingAs($acme->run(fn () => User::factory()->create()));
+
+        $this->postJson('http://acme.localhost/api/v1/customers', [
+            'company_name' => 'Nuovo cliente di Acme',
+            'vat_number' => '01234567890',
+            'address' => 'Via Roma',
+            'postal_code' => '20100',
+            'city' => 'Milano',
+            'province' => 'MI',
+        ])->assertCreated();
+
+        $this->assertSame(1, $acme->run(fn () => Customer::count()));
+        $this->assertSame(0, $globex->run(fn () => Customer::count()));
+
+        tenancy()->end();
+
+        $this->assertFalse(Schema::hasTable('customers'), 'Il database centrale non deve avere le tabelle dei tenant.');
     }
 
     public function test_token_of_one_tenant_is_not_valid_on_another(): void

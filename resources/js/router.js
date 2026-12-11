@@ -10,11 +10,11 @@ const routes = [
     { path: '/', redirect: { name: 'invoices.index' } },
     { path: '/login', name: 'login', component: () => import('./pages/LoginPage.vue'), meta: { guestOnly: true } },
     { path: '/invoices', name: 'invoices.index', component: () => import('./pages/InvoiceListPage.vue') },
-    { path: '/invoices/new', name: 'invoices.create', component: () => import('./pages/InvoiceFormPage.vue') },
+    { path: '/invoices/new', name: 'invoices.create', component: () => import('./pages/InvoiceFormPage.vue'), meta: { permission: 'invoices.manage' } },
     { path: '/invoices/:id', name: 'invoices.show', component: () => import('./pages/InvoiceDetailPage.vue'), props: true },
-    { path: '/invoices/:id/edit', name: 'invoices.edit', component: () => import('./pages/InvoiceFormPage.vue'), props: true },
+    { path: '/invoices/:id/edit', name: 'invoices.edit', component: () => import('./pages/InvoiceFormPage.vue'), props: true, meta: { permission: 'invoices.manage' } },
     { path: '/customers', name: 'customers.index', component: () => import('./pages/CustomerListPage.vue') },
-    { path: '/customers/new', name: 'customers.create', component: () => import('./pages/CustomerFormPage.vue') },
+    { path: '/customers/new', name: 'customers.create', component: () => import('./pages/CustomerFormPage.vue'), meta: { permission: 'customers.manage' } },
     { path: '/customers/:id', name: 'customers.edit', component: () => import('./pages/CustomerFormPage.vue'), props: true },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./pages/NotFoundPage.vue') },
 ];
@@ -46,6 +46,11 @@ router.beforeEach(async (to) => {
 
             return { name: 'login', query: { redirect: to.fullPath } };
         }
+    }
+
+    // Pagine che richiedono un permesso (meta.permission): senza, si torna all'elenco fatture.
+    if (to.meta.permission && !auth.can(to.meta.permission)) {
+        return { name: 'invoices.index' };
     }
 
     return true;

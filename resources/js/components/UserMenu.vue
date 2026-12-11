@@ -114,6 +114,10 @@ onBeforeUnmount(() => {
                     <dd class="font-medium">#{{ auth.user?.id }}</dd>
                 </div>
                 <div class="flex justify-between gap-4">
+                    <dt class="text-gray-500 dark:text-gray-400">Ruolo</dt>
+                    <dd class="font-medium">{{ auth.user?.role_label }}</dd>
+                </div>
+                <div class="flex justify-between gap-4">
                     <dt class="text-gray-500 dark:text-gray-400">Email</dt>
                     <dd class="truncate font-medium">{{ auth.user?.email }}</dd>
                 </div>

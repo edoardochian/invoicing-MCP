@@ -77,7 +77,7 @@ class InvoiceTransitionApiTest extends TestCase
     #[DataProvider('sdiStatusPairs')]
     public function test_every_sdi_transition_follows_the_state_machine(?SdiStatus $from, SdiStatus $to): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->admin()->create());
         $invoice = Invoice::factory()->issued()->create();
         $invoice->forceFill(['sdi_status' => $from])->save();
 
@@ -101,7 +101,7 @@ class InvoiceTransitionApiTest extends TestCase
 
     public function test_a_full_journey_on_both_axes(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->admin()->create());
         $invoice = Invoice::factory()->create();
 
         $this->postJson(route('v1.invoices.issue', $invoice))->assertOk();
@@ -130,7 +130,7 @@ class InvoiceTransitionApiTest extends TestCase
 
     public function test_drafts_cannot_change_status_on_either_axis(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->admin()->create());
         $invoice = Invoice::factory()->create();
 
         $this->postJson(route('v1.invoices.status', $invoice), ['status' => 'paid'])
@@ -146,7 +146,7 @@ class InvoiceTransitionApiTest extends TestCase
 
     public function test_unknown_statuses_are_rejected(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->admin()->create());
         $invoice = Invoice::factory()->issued()->create();
 
         $this->postJson(route('v1.invoices.status', $invoice), ['status' => 'sent'])

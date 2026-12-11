@@ -5,6 +5,7 @@ import { listCustomers } from '../api/customers';
 import { createInvoice, getInvoice, updateInvoice } from '../api/invoices';
 import ErrorAlert from '../components/ErrorAlert.vue';
 import LoadingState from '../components/LoadingState.vue';
+import { auth } from '../stores/auth';
 import { formatMoney } from '../utils/format';
 import { DOCUMENT_TYPES, VAT_NATURES, VAT_RATES, invoiceTitle, lineTotal, vatSummary } from '../utils/invoice';
 
@@ -180,7 +181,7 @@ const cancelRoute = computed(() => (isEditing.value ? { name: 'invoices.show', p
                         <div class="sm:col-span-2">
                             <div class="flex items-baseline justify-between">
                                 <label for="customer_id" class="label">Cliente</label>
-                                <RouterLink :to="{ name: 'customers.create' }" class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline">+ Nuovo cliente</RouterLink>
+                                <RouterLink v-if="auth.can('customers.manage')" :to="{ name: 'customers.create' }" class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline">+ Nuovo cliente</RouterLink>
                             </div>
                             <select id="customer_id" v-model="form.customer_id" required class="input" :class="{ 'input-error': fieldError('customer_id') }">
                                 <option value="" disabled>Seleziona il cliente…</option>
