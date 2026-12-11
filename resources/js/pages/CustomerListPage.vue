@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { listCustomers } from '../api/customers';
 import ErrorAlert from '../components/ErrorAlert.vue';
 import LoadingState from '../components/LoadingState.vue';
+import { auth } from '../stores/auth';
 
 const route = useRoute();
 const router = useRouter();
@@ -68,7 +69,7 @@ function fiscalIdentifier(customer) {
                 <h1 class="text-2xl font-bold tracking-tight">Clienti</h1>
                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Le anagrafiche a cui intestare le fatture.</p>
             </div>
-            <RouterLink :to="{ name: 'customers.create' }" class="btn-primary">
+            <RouterLink v-if="auth.can('customers.manage')" :to="{ name: 'customers.create' }" class="btn-primary">
                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
                     <path d="M12 5v14M5 12h14" />
                 </svg>
@@ -94,7 +95,7 @@ function fiscalIdentifier(customer) {
                 <p class="max-w-sm text-sm text-gray-500 dark:text-gray-400">
                     {{ searchTerm ? 'Prova con un altro termine di ricerca.' : 'Aggiungi il primo cliente per poter emettere fatture.' }}
                 </p>
-                <RouterLink v-if="!searchTerm" :to="{ name: 'customers.create' }" class="btn-primary mt-2">Aggiungi cliente</RouterLink>
+                <RouterLink v-if="!searchTerm && auth.can('customers.manage')" :to="{ name: 'customers.create' }" class="btn-primary mt-2">Aggiungi cliente</RouterLink>
             </div>
 
             <template v-else>

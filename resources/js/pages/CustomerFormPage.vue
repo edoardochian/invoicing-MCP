@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { createCustomer, deleteCustomer, getCustomer, updateCustomer } from '../api/customers';
 import ErrorAlert from '../components/ErrorAlert.vue';
 import LoadingState from '../components/LoadingState.vue';
+import { auth } from '../stores/auth';
 
 /** `id` arriva dall'URL /customers/:id; in /customers/new non c'è e siamo in creazione. */
 const props = defineProps({
@@ -12,6 +13,9 @@ const props = defineProps({
 
 const router = useRouter();
 const isEditing = computed(() => props.id !== null);
+
+/** Senza customers.manage la scheda si consulta soltanto (la creazione è già bloccata dal router). */
+const isReadOnly = computed(() => !auth.can('customers.manage'));
 
 /** Azienda (Denominazione) o persona fisica (Nome + Cognome): la FatturaPA vuole l'uno o l'altro. */
 const kind = ref('company');
@@ -150,7 +154,7 @@ const isItalian = computed(() => form.country.toUpperCase() === 'IT');
                 </p>
             </div>
             <button
-                v-if="isEditing"
+                v-if="isEditing && !isReadOnly"
                 type="button"
                 class="btn-danger"
                 :disabled="isDeleting || loadedCustomer.invoices_count > 0"
@@ -163,117 +167,121 @@ const isItalian = computed(() => form.country.toUpperCase() === 'IT');
 
         <ErrorAlert :message="submitErrorMessage" />
 
-        <section class="card p-6">
-            <h2 class="text-base font-semibold">Anagrafica</h2>
+        <p v-if="isReadOnly" class="text-sm text-gray-500 dark:text-gray-400">Il tuo ruolo consente solo di consultare i clienti.</p>
 
-            <div class="mt-5 inline-flex rounded-lg border border-gray-200 dark:border-gray-800 p-1 text-sm">
-                <button
-                    v-for="(label, value) in { company: 'Azienda', person: 'Persona fisica' }"
-                    :key="value"
-                    type="button"
-                    class="rounded-md px-3 py-1.5 font-medium transition"
-                    :class="kind === value ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'"
-                    @click="kind = value"
-                >
-                    {{ label }}
-                </button>
-            </div>
+        <fieldset :disabled="isReadOnly" class="flex min-w-0 flex-col gap-6">
+            <section class="card p-6">
+                <h2 class="text-base font-semibold">Anagrafica</h2>
 
-            <div class="mt-5 grid gap-5 sm:grid-cols-2">
-                <div v-if="kind === 'company'" class="sm:col-span-2">
-                    <label for="company_name" class="label">Ragione sociale</label>
-                    <input id="company_name" v-model="form.company_name" type="text" required maxlength="80" class="input" :class="{ 'input-error': fieldError('company_name') }" />
-                    <p v-if="fieldError('company_name')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('company_name') }}</p>
+                <div class="mt-5 inline-flex rounded-lg border border-gray-200 dark:border-gray-800 p-1 text-sm">
+                    <button
+                        v-for="(label, value) in { company: 'Azienda', person: 'Persona fisica' }"
+                        :key="value"
+                        type="button"
+                        class="rounded-md px-3 py-1.5 font-medium transition disabled:cursor-not-allowed"
+                        :class="kind === value ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400 disabled:opacity-40'"
+                        @click="kind = value"
+                    >
+                        {{ label }}
+                    </button>
                 </div>
 
-                <template v-else>
+                <div class="mt-5 grid gap-5 sm:grid-cols-2">
+                    <div v-if="kind === 'company'" class="sm:col-span-2">
+                        <label for="company_name" class="label">Ragione sociale</label>
+                        <input id="company_name" v-model="form.company_name" type="text" required maxlength="80" class="input" :class="{ 'input-error': fieldError('company_name') }" />
+                        <p v-if="fieldError('company_name')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('company_name') }}</p>
+                    </div>
+
+                    <template v-else>
+                        <div>
+                            <label for="first_name" class="label">Nome</label>
+                            <input id="first_name" v-model="form.first_name" type="text" required maxlength="60" class="input" :class="{ 'input-error': fieldError('first_name') }" />
+                            <p v-if="fieldError('first_name')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('first_name') }}</p>
+                        </div>
+                        <div>
+                            <label for="last_name" class="label">Cognome</label>
+                            <input id="last_name" v-model="form.last_name" type="text" required maxlength="60" class="input" :class="{ 'input-error': fieldError('last_name') }" />
+                            <p v-if="fieldError('last_name')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('last_name') }}</p>
+                        </div>
+                    </template>
+
+                    <div class="grid grid-cols-4 gap-3">
+                        <div>
+                            <label for="vat_country" class="label">Paese</label>
+                            <input id="vat_country" v-model="form.vat_country" type="text" maxlength="2" class="input uppercase" />
+                        </div>
+                        <div class="col-span-3">
+                            <label for="vat_number" class="label">Partita IVA</label>
+                            <input id="vat_number" v-model="form.vat_number" type="text" maxlength="28" class="input" :class="{ 'input-error': fieldError('vat_number') }" />
+                        </div>
+                        <p v-if="fieldError('vat_number')" class="col-span-4 -mt-2 text-xs text-red-600 dark:text-red-400">{{ fieldError('vat_number') }}</p>
+                    </div>
+
                     <div>
-                        <label for="first_name" class="label">Nome</label>
-                        <input id="first_name" v-model="form.first_name" type="text" required maxlength="60" class="input" :class="{ 'input-error': fieldError('first_name') }" />
-                        <p v-if="fieldError('first_name')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('first_name') }}</p>
+                        <label for="tax_code" class="label">Codice fiscale</label>
+                        <input id="tax_code" v-model="form.tax_code" type="text" maxlength="16" class="input uppercase" :class="{ 'input-error': fieldError('tax_code') }" />
+                        <p v-if="fieldError('tax_code')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('tax_code') }}</p>
+                    </div>
+                </div>
+                <p class="mt-3 text-xs text-gray-400 dark:text-gray-500">Serve almeno uno tra partita IVA e codice fiscale.</p>
+            </section>
+
+            <section class="card p-6">
+                <h2 class="text-base font-semibold">Recapito SDI</h2>
+                <div class="mt-5 grid gap-5 sm:grid-cols-2">
+                    <div>
+                        <label for="sdi_code" class="label">Codice destinatario</label>
+                        <input id="sdi_code" v-model="form.sdi_code" type="text" maxlength="7" class="input uppercase" placeholder="0000000" :class="{ 'input-error': fieldError('sdi_code') }" />
+                        <p v-if="fieldError('sdi_code')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('sdi_code') }}</p>
                     </div>
                     <div>
-                        <label for="last_name" class="label">Cognome</label>
-                        <input id="last_name" v-model="form.last_name" type="text" required maxlength="60" class="input" :class="{ 'input-error': fieldError('last_name') }" />
-                        <p v-if="fieldError('last_name')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('last_name') }}</p>
+                        <label for="pec" class="label">PEC</label>
+                        <input id="pec" v-model="form.pec" type="email" maxlength="255" class="input" :class="{ 'input-error': fieldError('pec') }" />
+                        <p v-if="fieldError('pec')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('pec') }}</p>
                     </div>
-                </template>
+                </div>
+                <p class="mt-3 text-xs text-gray-400 dark:text-gray-500">Per i privati senza PEC lascia "0000000": la fattura arriva nel loro cassetto fiscale.</p>
+            </section>
 
-                <div class="grid grid-cols-4 gap-3">
+            <section class="card p-6">
+                <h2 class="text-base font-semibold">Sede</h2>
+                <div class="mt-5 grid gap-5 sm:grid-cols-6">
+                    <div class="sm:col-span-4">
+                        <label for="address" class="label">Indirizzo</label>
+                        <input id="address" v-model="form.address" type="text" required maxlength="60" class="input" :class="{ 'input-error': fieldError('address') }" />
+                        <p v-if="fieldError('address')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('address') }}</p>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="street_number" class="label">Civico</label>
+                        <input id="street_number" v-model="form.street_number" type="text" maxlength="8" class="input" />
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="postal_code" class="label">CAP</label>
+                        <input id="postal_code" v-model="form.postal_code" type="text" required maxlength="5" inputmode="numeric" class="input" :class="{ 'input-error': fieldError('postal_code') }" />
+                        <p v-if="fieldError('postal_code')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('postal_code') }}</p>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="city" class="label">Comune</label>
+                        <input id="city" v-model="form.city" type="text" required maxlength="60" class="input" :class="{ 'input-error': fieldError('city') }" />
+                        <p v-if="fieldError('city')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('city') }}</p>
+                    </div>
                     <div>
-                        <label for="vat_country" class="label">Paese</label>
-                        <input id="vat_country" v-model="form.vat_country" type="text" maxlength="2" class="input uppercase" />
+                        <label for="province" class="label">Prov.</label>
+                        <input id="province" v-model="form.province" type="text" maxlength="2" :required="isItalian" class="input uppercase" :class="{ 'input-error': fieldError('province') }" />
                     </div>
-                    <div class="col-span-3">
-                        <label for="vat_number" class="label">Partita IVA</label>
-                        <input id="vat_number" v-model="form.vat_number" type="text" maxlength="28" class="input" :class="{ 'input-error': fieldError('vat_number') }" />
+                    <div>
+                        <label for="country" class="label">Nazione</label>
+                        <input id="country" v-model="form.country" type="text" required maxlength="2" class="input uppercase" />
                     </div>
-                    <p v-if="fieldError('vat_number')" class="col-span-4 -mt-2 text-xs text-red-600 dark:text-red-400">{{ fieldError('vat_number') }}</p>
+                    <p v-if="fieldError('province')" class="text-xs text-red-600 dark:text-red-400 sm:col-span-6">{{ fieldError('province') }}</p>
                 </div>
-
-                <div>
-                    <label for="tax_code" class="label">Codice fiscale</label>
-                    <input id="tax_code" v-model="form.tax_code" type="text" maxlength="16" class="input uppercase" :class="{ 'input-error': fieldError('tax_code') }" />
-                    <p v-if="fieldError('tax_code')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('tax_code') }}</p>
-                </div>
-            </div>
-            <p class="mt-3 text-xs text-gray-400 dark:text-gray-500">Serve almeno uno tra partita IVA e codice fiscale.</p>
-        </section>
-
-        <section class="card p-6">
-            <h2 class="text-base font-semibold">Recapito SDI</h2>
-            <div class="mt-5 grid gap-5 sm:grid-cols-2">
-                <div>
-                    <label for="sdi_code" class="label">Codice destinatario</label>
-                    <input id="sdi_code" v-model="form.sdi_code" type="text" maxlength="7" class="input uppercase" placeholder="0000000" :class="{ 'input-error': fieldError('sdi_code') }" />
-                    <p v-if="fieldError('sdi_code')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('sdi_code') }}</p>
-                </div>
-                <div>
-                    <label for="pec" class="label">PEC</label>
-                    <input id="pec" v-model="form.pec" type="email" maxlength="255" class="input" :class="{ 'input-error': fieldError('pec') }" />
-                    <p v-if="fieldError('pec')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('pec') }}</p>
-                </div>
-            </div>
-            <p class="mt-3 text-xs text-gray-400 dark:text-gray-500">Per i privati senza PEC lascia "0000000": la fattura arriva nel loro cassetto fiscale.</p>
-        </section>
-
-        <section class="card p-6">
-            <h2 class="text-base font-semibold">Sede</h2>
-            <div class="mt-5 grid gap-5 sm:grid-cols-6">
-                <div class="sm:col-span-4">
-                    <label for="address" class="label">Indirizzo</label>
-                    <input id="address" v-model="form.address" type="text" required maxlength="60" class="input" :class="{ 'input-error': fieldError('address') }" />
-                    <p v-if="fieldError('address')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('address') }}</p>
-                </div>
-                <div class="sm:col-span-2">
-                    <label for="street_number" class="label">Civico</label>
-                    <input id="street_number" v-model="form.street_number" type="text" maxlength="8" class="input" />
-                </div>
-                <div class="sm:col-span-2">
-                    <label for="postal_code" class="label">CAP</label>
-                    <input id="postal_code" v-model="form.postal_code" type="text" required maxlength="5" inputmode="numeric" class="input" :class="{ 'input-error': fieldError('postal_code') }" />
-                    <p v-if="fieldError('postal_code')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('postal_code') }}</p>
-                </div>
-                <div class="sm:col-span-2">
-                    <label for="city" class="label">Comune</label>
-                    <input id="city" v-model="form.city" type="text" required maxlength="60" class="input" :class="{ 'input-error': fieldError('city') }" />
-                    <p v-if="fieldError('city')" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ fieldError('city') }}</p>
-                </div>
-                <div>
-                    <label for="province" class="label">Prov.</label>
-                    <input id="province" v-model="form.province" type="text" maxlength="2" :required="isItalian" class="input uppercase" :class="{ 'input-error': fieldError('province') }" />
-                </div>
-                <div>
-                    <label for="country" class="label">Nazione</label>
-                    <input id="country" v-model="form.country" type="text" required maxlength="2" class="input uppercase" />
-                </div>
-                <p v-if="fieldError('province')" class="text-xs text-red-600 dark:text-red-400 sm:col-span-6">{{ fieldError('province') }}</p>
-            </div>
-        </section>
+            </section>
+        </fieldset>
 
         <div class="flex justify-end gap-2">
-            <RouterLink :to="{ name: 'customers.index' }" class="btn-secondary">Annulla</RouterLink>
-            <button type="submit" class="btn-primary" :disabled="isSubmitting">
+            <RouterLink :to="{ name: 'customers.index' }" class="btn-secondary">{{ isReadOnly ? 'Torna ai clienti' : 'Annulla' }}</RouterLink>
+            <button v-if="!isReadOnly" type="submit" class="btn-primary" :disabled="isSubmitting">
                 {{ isSubmitting ? 'Salvataggio…' : isEditing ? 'Salva modifiche' : 'Crea cliente' }}
             </button>
         </div>

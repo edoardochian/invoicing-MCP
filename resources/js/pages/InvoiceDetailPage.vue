@@ -5,6 +5,7 @@ import { changeInvoiceSdiStatus, changeInvoiceStatus, deleteInvoice, getInvoice,
 import ErrorAlert from '../components/ErrorAlert.vue';
 import LoadingState from '../components/LoadingState.vue';
 import StatusBadge from '../components/StatusBadge.vue';
+import { auth } from '../stores/auth';
 import { formatDate, formatDateTime, formatMoney, formatNumber } from '../utils/format';
 import { DOCUMENT_TYPES, SDI_STATUSES, STATUSES, invoiceTitle, statusChangeLabel, vatSummary } from '../utils/invoice';
 
@@ -24,6 +25,13 @@ const isChangingStatus = ref(false);
 const transition = ref({ status: '', sdiStatus: '', reason: '' });
 
 const isDraft = computed(() => invoice.value?.status === 'draft');
+
+/**
+ * Stati raggiungibili secondo la macchina a stati, ma solo se il ruolo consente il cambio:
+ * senza permesso la lista è vuota e il riquadro "Cambia stato" non compare.
+ */
+const allowedStatuses = computed(() => (auth.can('invoices.change-status') ? (invoice.value?.allowed_statuses ?? []) : []));
+const allowedSdiStatuses = computed(() => (auth.can('invoices.change-sdi-status') ? (invoice.value?.allowed_sdi_statuses ?? []) : []));
 const vatRows = computed(() => (invoice.value ? vatSummary(invoice.value.details).rows : []));
 
 /** Storico dal più recente: in una timeline si legge dall'alto l'ultimo evento. */
@@ -123,11 +131,13 @@ async function handleIssue() {
             </div>
 
             <div v-if="isDraft" class="flex gap-2">
-                <button type="button" class="btn-danger" :disabled="isDeleting || isIssuing" @click="handleDelete">
-                    {{ isDeleting ? 'Eliminazione…' : 'Elimina' }}
-                </button>
-                <RouterLink :to="{ name: 'invoices.edit', params: { id: invoice.id } }" class="btn-secondary">Modifica</RouterLink>
-                <button type="button" class="btn-primary" :disabled="isDeleting || isIssuing" @click="handleIssue">
+                <template v-if="auth.can('invoices.manage')">
+                    <button type="button" class="btn-danger" :disabled="isDeleting || isIssuing" @click="handleDelete">
+                        {{ isDeleting ? 'Eliminazione…' : 'Elimina' }}
+                    </button>
+                    <RouterLink :to="{ name: 'invoices.edit', params: { id: invoice.id } }" class="btn-secondary">Modifica</RouterLink>
+                </template>
+                <button v-if="auth.can('invoices.issue')" type="button" class="btn-primary" :disabled="isDeleting || isIssuing" @click="handleIssue">
                     {{ isIssuing ? 'Emissione…' : 'Emetti' }}
                 </button>
             </div>
@@ -241,26 +251,26 @@ async function handleIssue() {
                     </dl>
                 </section>
 
-                <section v-if="invoice.allowed_statuses.length || invoice.allowed_sdi_statuses.length" class="card flex flex-col gap-4 p-6">
+                <section v-if="allowedStatuses.length || allowedSdiStatuses.length" class="card flex flex-col gap-4 p-6">
                     <h2 class="text-base font-semibold">Cambia stato</h2>
 
-                    <div v-if="invoice.allowed_statuses.length" class="flex flex-col gap-1.5">
+                    <div v-if="allowedStatuses.length" class="flex flex-col gap-1.5">
                         <label for="next-status" class="label">Stato</label>
                         <div class="flex gap-2">
                             <select id="next-status" v-model="transition.status" class="input">
                                 <option value="" disabled>Scegli…</option>
-                                <option v-for="status in invoice.allowed_statuses" :key="status" :value="status">{{ STATUSES[status]?.label ?? status }}</option>
+                                <option v-for="status in allowedStatuses" :key="status" :value="status">{{ STATUSES[status]?.label ?? status }}</option>
                             </select>
                             <button type="button" class="btn-primary shrink-0" :disabled="!transition.status || isChangingStatus" @click="handleTransition('status')">Applica</button>
                         </div>
                     </div>
 
-                    <div v-if="invoice.allowed_sdi_statuses.length" class="flex flex-col gap-1.5">
+                    <div v-if="allowedSdiStatuses.length" class="flex flex-col gap-1.5">
                         <label for="next-sdi-status" class="label">Esito SDI <span class="font-normal text-gray-400 dark:text-gray-500">(simulato)</span></label>
                         <div class="flex gap-2">
                             <select id="next-sdi-status" v-model="transition.sdiStatus" class="input">
                                 <option value="" disabled>Scegli…</option>
-                                <option v-for="status in invoice.allowed_sdi_statuses" :key="status" :value="status">{{ SDI_STATUSES[status]?.label ?? status }}</option>
+                                <option v-for="status in allowedSdiStatuses" :key="status" :value="status">{{ SDI_STATUSES[status]?.label ?? status }}</option>
                             </select>
                             <button type="button" class="btn-primary shrink-0" :disabled="!transition.sdiStatus || isChangingStatus" @click="handleTransition('sdi_status')">Applica</button>
                         </div>

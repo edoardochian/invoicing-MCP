@@ -20,7 +20,7 @@ class ChangeInvoiceSdiStatusRequest extends FormRequest
 {
     public function authorize(): Response
     {
-        return Gate::inspect('changeStatus', $this->route('invoice'));
+        return Gate::inspect('changeSdiStatus', $this->route('invoice'));
     }
 
     /**

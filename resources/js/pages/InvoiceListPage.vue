@@ -5,6 +5,7 @@ import { listInvoices } from '../api/invoices';
 import ErrorAlert from '../components/ErrorAlert.vue';
 import LoadingState from '../components/LoadingState.vue';
 import StatusBadge from '../components/StatusBadge.vue';
+import { auth } from '../stores/auth';
 import { formatDate, formatMoney } from '../utils/format';
 import { DOCUMENT_TYPES, STATUSES, invoiceTitle } from '../utils/invoice';
 
@@ -69,7 +70,7 @@ function openInvoice(invoice) {
                 <h1 class="text-2xl font-bold tracking-tight">Fatture</h1>
                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Tutti i documenti emessi e in bozza.</p>
             </div>
-            <RouterLink :to="{ name: 'invoices.create' }" class="btn-primary">
+            <RouterLink v-if="auth.can('invoices.manage')" :to="{ name: 'invoices.create' }" class="btn-primary">
                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
                     <path d="M12 5v14M5 12h14" />
                 </svg>
@@ -103,7 +104,7 @@ function openInvoice(invoice) {
                 <p class="max-w-sm text-sm text-gray-500 dark:text-gray-400">
                     {{ statusFilter ? 'Nessun documento con questo stato.' : 'Crea la tua prima fattura per iniziare.' }}
                 </p>
-                <RouterLink v-if="!statusFilter" :to="{ name: 'invoices.create' }" class="btn-primary mt-2">Crea fattura</RouterLink>
+                <RouterLink v-if="!statusFilter && auth.can('invoices.manage')" :to="{ name: 'invoices.create' }" class="btn-primary mt-2">Crea fattura</RouterLink>
             </div>
 
             <template v-else>
