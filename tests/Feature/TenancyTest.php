@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Role;
 use App\Models\Customer;
 use App\Models\Tenant;
 use App\Models\User;
@@ -156,6 +157,30 @@ class TenancyTest extends TestCase
         $this->assertSame('Acme Srl', $tenant->name);
         $this->assertDatabaseHas('domains', ['domain' => 'acme.localhost', 'tenant_id' => 'acme']);
         $this->assertSame(5, $tenant->run(fn () => User::count()));
+    }
+
+    public function test_create_tenant_command_creates_the_first_admin_who_can_log_in(): void
+    {
+        $this->artisan('tenants:create', ['id' => 'acme', 'domain' => 'acme.localhost', '--admin-email' => 'Mario@Acme.it', '--admin-name' => 'Mario Rossi'])
+            ->expectsOutputToContain('mario@acme.it')
+            ->expectsOutputToContain('Salva la password ora')
+            ->assertSuccessful();
+
+        $tenant = $this->createdTenants[] = Tenant::findOrFail('acme');
+        $admin = $tenant->run(fn () => User::sole()->only(['name', 'email', 'role', 'email_verified_at']));
+
+        $this->assertSame('Mario Rossi', $admin['name']);
+        $this->assertSame('mario@acme.it', $admin['email']);
+        $this->assertSame(Role::Admin, $admin['role']);
+        $this->assertNotNull($admin['email_verified_at']);
+    }
+
+    public function test_create_tenant_command_rejects_an_invalid_admin_email(): void
+    {
+        $this->artisan('tenants:create', ['id' => 'acme', 'domain' => 'acme.localhost', '--admin-email' => 'non-una-email'])
+            ->assertFailed();
+
+        $this->assertNull(Tenant::find('acme'));
     }
 
     public function test_create_tenant_command_rejects_taken_domains_and_invalid_ids(): void

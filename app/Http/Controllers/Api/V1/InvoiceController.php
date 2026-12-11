@@ -2,13 +2,11 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Enums\InvoiceStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreInvoiceRequest;
 use App\Http\Requests\UpdateInvoiceRequest;
 use App\Http\Resources\InvoiceResource;
 use App\Models\Invoice;
-use App\Models\InvoiceDetail;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
@@ -41,21 +39,7 @@ class InvoiceController extends Controller
      */
     public function store(StoreInvoiceRequest $request): InvoiceResource
     {
-        $invoice = DB::transaction(function () use ($request): Invoice {
-            $invoice = new Invoice($request->safe()->except('details'));
-            $invoice->status = InvoiceStatus::Draft;
-            $invoice->save();
-
-            $this->replaceDetails($invoice, $request->validated('details'));
-
-            $invoice->statusHistory()->create([
-                'from_status' => null,
-                'to_status' => 'draft',
-                'changed_by' => $request->user()->id,
-            ]);
-
-            return $invoice;
-        });
+        $invoice = Invoice::createDraft($request->safe()->except('details'), $request->validated('details'), $request->user());
 
         return new InvoiceResource($invoice->load(['customer', 'details', 'statusHistory.changedBy']));
     }
@@ -78,7 +62,7 @@ class InvoiceController extends Controller
         DB::transaction(function () use ($request, $invoice): void {
             $invoice->update($request->safe()->except('details'));
 
-            $this->replaceDetails($invoice, $request->validated('details'));
+            $invoice->replaceDetails($request->validated('details'));
         });
 
         return new InvoiceResource($invoice->load(['customer', 'details', 'statusHistory.changedBy']));
@@ -97,52 +81,13 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Sostituisce le righe della fattura e ricalcola i totali.
-     *
-     * @param  list<array{description: string, quantity: numeric-string|int|float, unit_of_measure?: string|null, unit_price: numeric-string|int|float, discount_percentage?: numeric-string|int|float|null, vat_rate: numeric-string|int|float, vat_nature?: string|null}>  $details
-     */
-    private function replaceDetails(Invoice $invoice, array $details): void
-    {
-        $invoice->details()->delete();
-
-        foreach (array_values($details) as $index => $detail) {
-            $invoice->details()->create([
-                ...$detail,
-                'line_number' => $index + 1,
-                'total_price' => InvoiceDetail::calculateTotalPrice(
-                    $detail['quantity'],
-                    $detail['unit_price'],
-                    $detail['discount_percentage'] ?? null,
-                ),
-            ]);
-        }
-
-        $invoice->recalculateTotals();
-    }
-
-    /**
-     * Emette una bozza: assegna anno, numero progressivo e data di emissione.
-     *
-     * Il lock sulle fatture dell'anno impedisce che due emissioni contemporanee
-     * ricevano lo stesso numero.
+     * Emette una bozza: anno, numero progressivo e data li assegna Invoice::issue().
      */
     public function issue(Request $request, Invoice $invoice): InvoiceResource
     {
         Gate::authorize('issue', $invoice);
 
-        DB::transaction(function () use ($request, $invoice): void {
-            $issueDate = today();
-
-            $lastNumber = Invoice::query()
-                ->where('fiscal_year', $issueDate->year)
-                ->lockForUpdate()
-                ->max(DB::raw('number + 0'));
-
-            $invoice->issue_date = $issueDate;
-            $invoice->fiscal_year = $issueDate->year;
-            $invoice->number = (string) ((int) $lastNumber + 1);
-            $invoice->transitionTo(InvoiceStatus::Issued, $request->user());
-        });
+        $invoice->issue($request->user());
 
         return new InvoiceResource($invoice->load(['customer', 'details', 'statusHistory.changedBy']));
     }

@@ -37,9 +37,12 @@ return [
     | stack traces will be shown on every error that occurs within your
     | application. If disabled, a simple generic error page is shown.
     |
+    | In produzione è sempre spento, qualunque cosa dica il .env: una pagina
+    | di errore con stack trace e configurazione non deve mai arrivare agli utenti.
+    |
     */
 
-    'debug' => (bool) env('APP_DEBUG', false),
+    'debug' => env('APP_ENV') !== 'production' && (bool) env('APP_DEBUG', false),
 
     /*
     |--------------------------------------------------------------------------
