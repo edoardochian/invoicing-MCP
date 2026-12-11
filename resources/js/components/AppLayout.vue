@@ -12,6 +12,7 @@ const route = useRoute();
 
 /** "Fatture" resta evidenziata in tutte le pagine /invoices/... (lista, dettaglio, form). */
 const isInvoicesSection = computed(() => route.path.startsWith('/invoices'));
+const isCustomersSection = computed(() => route.path.startsWith('/customers'));
 const isLoggingOut = ref(false);
 
 async function handleLogout() {
@@ -43,6 +44,13 @@ async function handleLogout() {
                             :class="isInvoicesSection ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100' : 'text-gray-600 dark:text-gray-400'"
                         >
                             Fatture
+                        </RouterLink>
+                        <RouterLink
+                            :to="{ name: 'customers.index' }"
+                            class="rounded-lg px-3 py-2 text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-100"
+                            :class="isCustomersSection ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100' : 'text-gray-600 dark:text-gray-400'"
+                        >
+                            Clienti
                         </RouterLink>
                     </nav>
                 </div>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Customer;
 use App\Models\Invoice;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
@@ -51,6 +52,7 @@ class StoreInvoiceRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'customer_id' => ['required', 'integer', Rule::exists(Customer::class, 'id')],
             'document_type' => ['required', 'string', Rule::in(self::DOCUMENT_TYPES)],
             'due_date' => ['nullable', 'date'],
             'currency' => ['sometimes', 'string', 'size:3'],

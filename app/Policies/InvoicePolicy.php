@@ -45,11 +45,18 @@ class InvoicePolicy
             : Response::deny('Solo le fatture in bozza possono essere eliminate. Per annullare una fattura emessa, emetti una nota di credito.');
     }
 
+    /**
+     * Si emette solo una bozza con un cliente: senza intestatario la FatturaPA non è valida.
+     */
     public function issue(User $user, Invoice $invoice): Response
     {
-        return $invoice->status === InvoiceStatus::Draft
+        if ($invoice->status !== InvoiceStatus::Draft) {
+            return Response::deny('Solo le fatture in bozza possono essere emesse.');
+        }
+
+        return $invoice->customer_id !== null
             ? Response::allow()
-            : Response::deny('Solo le fatture in bozza possono essere emesse.');
+            : Response::deny('Indica il cliente prima di emettere la fattura.');
     }
 
     /**

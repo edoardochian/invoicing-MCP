@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\InvoiceStatus;
+use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\InvoiceDetail;
 use App\Models\User;
@@ -20,6 +21,7 @@ class InvoiceApiTest extends TestCase
     private function validPayload(): array
     {
         return [
+            'customer_id' => Customer::factory()->create()->id,
             'document_type' => 'TD01',
             'due_date' => '2027-01-31',
             'details' => [
@@ -59,6 +61,19 @@ class InvoiceApiTest extends TestCase
             ->assertJsonPath('data.0.status', 'issued');
     }
 
+    public function test_index_includes_the_customer_and_filters_by_customer(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $customer = Customer::factory()->create(['company_name' => 'Rossi Srl']);
+        Invoice::factory()->for($customer)->create();
+        Invoice::factory()->create();
+
+        $this->getJson(route('v1.invoices.index', ['customer_id' => $customer->id]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.customer.display_name', 'Rossi Srl');
+    }
+
     public function test_show_returns_details_and_status_history(): void
     {
         $user = User::factory()->create();
@@ -93,7 +108,8 @@ class InvoiceApiTest extends TestCase
             ->assertJsonPath('data.details.1.line_number', 2)
             ->assertJsonPath('data.details.1.total_price', '180.00')
             ->assertJsonPath('data.status_history.0.to_status', 'draft')
-            ->assertJsonPath('data.status_history.0.changed_by.id', $user->id);
+            ->assertJsonPath('data.status_history.0.changed_by.id', $user->id)
+            ->assertJsonPath('data.customer.id', $response->json('data.customer_id'));
     }
 
     public function test_store_requires_vat_nature_only_with_zero_rate(): void
@@ -106,6 +122,22 @@ class InvoiceApiTest extends TestCase
         $this->postJson(route('v1.invoices.store'), $payload)
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['details.0.vat_nature', 'details.2.vat_nature']);
+    }
+
+    public function test_store_requires_an_existing_customer(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->postJson(route('v1.invoices.store'), [...$this->validPayload(), 'customer_id' => 999])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['customer_id']);
+
+        $payload = $this->validPayload();
+        unset($payload['customer_id']);
+
+        $this->postJson(route('v1.invoices.store'), $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['customer_id']);
     }
 
     public function test_store_requires_at_least_one_detail(): void
@@ -207,6 +239,18 @@ class InvoiceApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.number', '1')
             ->assertJsonPath('data.fiscal_year', 2026);
+    }
+
+    public function test_draft_without_customer_cannot_be_issued(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $invoice = Invoice::factory()->create(['customer_id' => null]);
+
+        $this->postJson(route('v1.invoices.issue', $invoice))
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Indica il cliente prima di emettere la fattura.');
+
+        $this->assertSame(InvoiceStatus::Draft, $invoice->fresh()->status);
     }
 
     public function test_issued_invoice_cannot_be_issued_again(): void

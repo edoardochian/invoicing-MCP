@@ -32,6 +32,7 @@ class DatabaseSeederTest extends TestCase
         $this->assertCount(30, $invoices);
 
         foreach ($invoices as $invoice) {
+            $this->assertNotNull($invoice->customer_id);
             $this->assertNotEmpty($invoice->details);
             $this->assertSame(range(1, $invoice->details->count()), $invoice->details->pluck('line_number')->all());
             $this->assertEqualsWithDelta(

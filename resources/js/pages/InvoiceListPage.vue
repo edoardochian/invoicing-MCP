@@ -112,6 +112,7 @@ function openInvoice(invoice) {
                         <thead class="bg-gray-50 dark:bg-gray-800/50 text-left text-xs font-semibold tracking-wide text-gray-500 dark:text-gray-400 uppercase">
                             <tr>
                                 <th class="px-6 py-3">Documento</th>
+                                <th class="hidden px-6 py-3 sm:table-cell">Cliente</th>
                                 <th class="hidden px-6 py-3 md:table-cell">Data</th>
                                 <th class="hidden px-6 py-3 md:table-cell">Scadenza</th>
                                 <th class="px-6 py-3">Stato</th>
@@ -129,6 +130,7 @@ function openInvoice(invoice) {
                                     <p class="font-semibold text-gray-900 dark:text-gray-100">{{ invoiceTitle(invoice) }}</p>
                                     <p class="text-xs text-gray-500 dark:text-gray-400">{{ invoice.document_type }} · {{ DOCUMENT_TYPES[invoice.document_type] }}</p>
                                 </td>
+                                <td class="hidden px-6 py-4 text-gray-600 dark:text-gray-400 sm:table-cell">{{ invoice.customer?.display_name ?? '—' }}</td>
                                 <td class="hidden px-6 py-4 text-gray-600 dark:text-gray-400 md:table-cell">{{ formatDate(invoice.issue_date) }}</td>
                                 <td class="hidden px-6 py-4 text-gray-600 dark:text-gray-400 md:table-cell">{{ formatDate(invoice.due_date) }}</td>
                                 <td class="px-6 py-4"><StatusBadge :status="invoice.status" /></td>

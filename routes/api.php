@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\InvoiceController;
 use App\Http\Controllers\Api\V1\InvoiceDetailController;
 use App\Http\Controllers\Api\V1\InvoiceStatusController;
@@ -23,6 +24,8 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::apiResource('invoices', InvoiceController::class);
         Route::apiResource('invoices.details', InvoiceDetailController::class)->scoped();
         Route::apiResource('invoices.statuses', InvoiceStatusController::class)->only(['index', 'show']);
+
+        Route::apiResource('customers', CustomerController::class);
 
         Route::apiResource('users', UserController::class);
 
