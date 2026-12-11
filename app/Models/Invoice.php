@@ -126,6 +126,80 @@ class Invoice extends Model
     }
 
     /**
+     * Crea una bozza con le sue righe e il primo record di storico, in un'unica transazione.
+     * La usano sia l'API REST sia il server MCP.
+     *
+     * @param  array<string, mixed>  $attributes  campi della testata già validati
+     * @param  list<array<string, mixed>>  $details  righe già validate
+     */
+    public static function createDraft(array $attributes, array $details, User $createdBy): self
+    {
+        return DB::transaction(function () use ($attributes, $details, $createdBy): self {
+            $invoice = new self($attributes);
+            $invoice->status = InvoiceStatus::Draft;
+            $invoice->save();
+
+            $invoice->replaceDetails($details);
+
+            $invoice->statusHistory()->create([
+                'from_status' => null,
+                'to_status' => InvoiceStatus::Draft->value,
+                'changed_by' => $createdBy->id,
+            ]);
+
+            return $invoice;
+        });
+    }
+
+    /**
+     * Sostituisce tutte le righe (numerate da 1) e ricalcola i totali.
+     * Il totale di riga lo calcola sempre il server.
+     *
+     * @param  list<array{description: string, quantity: numeric-string|int|float, unit_of_measure?: string|null, unit_price: numeric-string|int|float, discount_percentage?: numeric-string|int|float|null, vat_rate: numeric-string|int|float, vat_nature?: string|null}>  $details
+     */
+    public function replaceDetails(array $details): void
+    {
+        $this->details()->delete();
+
+        foreach (array_values($details) as $index => $detail) {
+            $this->details()->create([
+                ...$detail,
+                'line_number' => $index + 1,
+                'total_price' => InvoiceDetail::calculateTotalPrice(
+                    $detail['quantity'],
+                    $detail['unit_price'],
+                    $detail['discount_percentage'] ?? null,
+                ),
+            ]);
+        }
+
+        $this->recalculateTotals();
+    }
+
+    /**
+     * Emette la bozza: assegna anno, numero progressivo e data di emissione.
+     *
+     * Il lock sulle fatture dell'anno impedisce che due emissioni contemporanee
+     * ricevano lo stesso numero. Chi può emettere lo decide InvoicePolicy::issue().
+     */
+    public function issue(User $issuedBy): void
+    {
+        DB::transaction(function () use ($issuedBy): void {
+            $issueDate = today();
+
+            $lastNumber = self::query()
+                ->where('fiscal_year', $issueDate->year)
+                ->lockForUpdate()
+                ->max(DB::raw('number + 0'));
+
+            $this->issue_date = $issueDate;
+            $this->fiscal_year = $issueDate->year;
+            $this->number = (string) ((int) $lastNumber + 1);
+            $this->transitionTo(InvoiceStatus::Issued, $issuedBy);
+        });
+    }
+
+    /**
      * Ricalcola imponibile, IVA e totale a partire dalle righe salvate.
      *
      * L'IVA si arrotonda per aliquota (come nel riepilogo FatturaPA), non per riga.
