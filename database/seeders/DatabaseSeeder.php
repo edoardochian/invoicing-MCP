@@ -2,24 +2,22 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Models\Tenant;
 use Illuminate\Database\Seeder;
 
+/**
+ * Seeder del database centrale: crea l'azienda demo, raggiungibile su demo.localhost.
+ *
+ * La creazione del tenant crea e migra anche il suo database; poi lo riempiamo
+ * con i dati demo eseguendo il TenantDatabaseSeeder "dentro" il tenant.
+ */
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $tenant = Tenant::create(['id' => 'demo', 'name' => 'Azienda Demo Srl']);
+        $tenant->domains()->create(['domain' => 'demo.localhost']);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        $tenant->run(fn () => $this->call(TenantDatabaseSeeder::class));
     }
 }
